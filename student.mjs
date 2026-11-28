@@ -13,6 +13,7 @@ const formats = { test: 'Тест', match: 'Сәйкестендіру', fill: '
 const statuses = { scheduled: 'Жоспарланған', open: 'Орындауға ашық', submitted: 'Тапсырылды', closed: 'Мерзімі аяқталды' };
 let session;
 let workCleanup = () => {};
+let chosenRole = sessionStorage.getItem('komektap-signup-role') || 'teacher';
 
 function el(tag, text = '', className = '') {
   const node = document.createElement(tag);
@@ -91,6 +92,14 @@ function signIn(mode = 'login') {
   area.replaceChildren();
   title.textContent = 'Қазақ тілінен үй тапсырмасы';
   const card = panel(mode === 'register' ? 'Аккаунт ашу' : mode === 'reset' ? 'Құпиясөзді қалпына келтіру' : 'Жеке кабинетке кіру');
+  if (mode === 'register') {
+    const selector = field(card, 'Рөл', { options: roles });
+    selector.value = chosenRole;
+    selector.onchange = () => {
+      chosenRole = selector.value;
+      sessionStorage.setItem('komektap-signup-role', chosenRole);
+    };
+  }
   if (mode !== 'reset') card.append(button('Google арқылы кіру', () => authCall(client.auth.signInWithOAuth({ provider: 'google', options: { redirectTo } }))));
   const label = { login: 'Кіру', register: 'Аккаунт ашу', reset: 'Қалпына келтіру хатын жіберу' };
   const { form, submit } = formIn(card, label[mode], async () => {
@@ -154,6 +163,7 @@ function profileForm() {
     await route();
   });
   const role = field(form, 'Рөл', { options: roles });
+  role.value = chosenRole;
   const name = field(form, 'Аты-жөні', { autocomplete: 'name' });
   const age = field(form, 'Жасы', { type: 'number' });
   age.min = 5;
@@ -168,6 +178,7 @@ function profileForm() {
     }[role.value];
   }
   role.onchange = update;
+  update();
   form.append(submit);
 }
 
@@ -215,6 +226,16 @@ async function showResults() {
       message.textContent = 'Баға расталды.';
     }));
     card.append(item);
+  }
+}
+
+function studentNotifications(rows) {
+  const active = rows.filter(row => row.status === 'open' || row.status === 'submitted');
+  if (!active.length) return;
+  const card = panel('Хабарламалар');
+  for (const row of active) {
+    const text = row.status === 'open' ? 'Тапсырма ашылды' : 'Жауабыңыз қабылданды. Нәтиже мерзім аяқталғанда көрінеді';
+    card.append(el('p', row.topic + ' · ' + text));
   }
 }
 
@@ -406,7 +427,9 @@ async function route() {
   if (profile.role === 'student') {
     const card = panel('Менің сыныптарым');
     card.append(el('p', memberships.length ? memberships.map(row => row.class).join(', ') : 'Мұғалім тіркелген поштаңызды сынып тізіміне қосқанда сынып осы жерде көрінеді.'));
-    showCalendar(panel('Тапсырма күнтізбесі'), await rpc('calendar'), true);
+    const schedule = await rpc('calendar');
+    studentNotifications(schedule);
+    showCalendar(panel('Тапсырма күнтізбесі'), schedule, true);
   } else {
     const card = panel('Балаңыздың сыныбы');
     if (!memberships.length) card.append(el('p', 'Байланыс табылмады. Мұғалім енгізген пошта мен балаңыздың толық аты-жөні сәйкес болуға тиіс.'));
