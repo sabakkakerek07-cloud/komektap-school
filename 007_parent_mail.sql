@@ -15,6 +15,8 @@ create table komektap.parent_mail (
   last_status int
 );
 
+alter table komektap.parent_mail enable row level security;
+
 create function komektap.dispatch_parent_mail() returns void
 language plpgsql security definer set search_path='' as $$
 declare token text; sender text; mail record; status int;
@@ -77,3 +79,4 @@ end $$;
 revoke all on function komektap.dispatch_parent_mail() from public,anon,authenticated;
 select cron.schedule('komektap-parent-mail','*/5 * * * *','select komektap.dispatch_parent_mail()');
 commit;
+

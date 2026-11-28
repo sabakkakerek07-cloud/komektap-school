@@ -12,6 +12,8 @@ create table komektap.profiles (
   created_at timestamptz not null default now()
 );
 
+alter table komektap.profiles enable row level security;
+
 alter table komektap.classes add column materials text not null default '';
 
 create table komektap.roster (
@@ -24,6 +26,8 @@ create table komektap.roster (
   guardian_request uuid references auth.users,
   unique (class_id, learner_email)
 );
+
+alter table komektap.roster enable row level security;
 
 create function public.komektap_profile() returns jsonb
 language sql stable security definer set search_path='' as $$
@@ -183,4 +187,5 @@ grant execute on function public.komektap_profile(),public.komektap_register(tex
   public.komektap_approve_guardian(uuid),public.komektap_materials(uuid,text),
   public.komektap_teacher_homework(uuid),public.komektap_report() to authenticated;
 commit;
+
 
