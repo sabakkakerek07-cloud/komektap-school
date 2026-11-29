@@ -576,13 +576,21 @@ async function openWork(id) {
   card.append(submit, button('Күнтізбеге оралу', async () => { if (!finished) await flush(); await route(); }, true));
   function updateClock() {
     const second = Math.max(0, Math.ceil((Date.parse(work.closes) - Date.now()) / 1000));
-    counter.textContent = Math.floor(second / 60) + ':' + String(second % 60).padStart(2,'0');
-    if (second) return;
+    if (second) {
+      counter.textContent = Math.floor(second / 60) + ':' + String(second % 60).padStart(2,'0');
+      return;
+    }
     finished = true;
     clearInterval(clock);
-    card.querySelectorAll('textarea, select').forEach(control => { control.disabled = true; });
-    submit.remove();
-    message.textContent = 'Уақыт аяқталды. Соңғы сақталған жауап тапсырылады.';
+    clearTimeout(timer);
+    timer = undefined;
+    card.replaceChildren(
+      el('h2', work.topic),
+      el('p', 'Тапсырманың уақыты аяқталды. Оны енді орындау мүмкін емес.'),
+      el('p', 'Уақыты біткенге дейін сақталған жауаптар есепке алынады.'),
+      button('Тапсырмалар тізіміне оралу', route, true),
+    );
+    message.textContent = 'Бұл тапсырма жабылды.';
   }
   clock = setInterval(updateClock, 250);
   workCleanup = () => { clearInterval(clock); clearTimeout(timer); };
