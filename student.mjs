@@ -257,9 +257,9 @@ async function teacher() {
   const grade = field(form, 'Сынып деңгейі', { options: Object.fromEntries(Array.from({ length: 7 }, (_, i) => [i + 5, i + 5 + '-сынып'])) });
   form.append(submit);
   card.append(button('Жабылған еркін жауапты ЖИ арқылы бағалау', async () => {
-    const { data } = await authCall(client.auth.getSession());
+    const { session: activeSession } = await authCall(client.auth.getSession());
     const response = await fetch(supabaseUrl + '/functions/v1/grade-examples', {
-      method: 'POST', headers: { Authorization: 'Bearer ' + data.session.access_token,
+      method: 'POST', headers: { Authorization: 'Bearer ' + activeSession.access_token,
         apikey: supabasePublishableKey, 'Content-Type': 'application/json' }, body: '{}' });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || 'Бағалау іске аспады');
