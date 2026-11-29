@@ -216,6 +216,11 @@ async function showResults() {
     item.append(el('p', row.confirmed ? 'Мұғалім растады' : 'Растау күтілуде'));
     if (Array.isArray(row.feedback)) {
       for (const answer of row.feedback) {
+        if (typeof answer.score === 'number') {
+          item.append(el('h3', answer.question), el('p', 'Жауап · ' + (answer.response || 'Бос')),
+            el('p', 'ЖИ бағасы: ' + answer.score + ' / 10. ' + (answer.explanation || '')));
+          continue;
+        }
         item.append(el('h3', answer.question), el('p', 'Жауап · ' + (answer.response || 'Бос')),
           el('p', (answer.correct ? 'Дұрыс. ' : 'Қате. ') + (answer.answer ? 'Дұрыс жауап · ' + answer.answer + '. ' : '') + (answer.explanation || '')));
       }
@@ -251,6 +256,16 @@ async function teacher() {
   const name = field(form, 'Сынып атауы');
   const grade = field(form, 'Сынып деңгейі', { options: Object.fromEntries(Array.from({ length: 7 }, (_, i) => [i + 5, i + 5 + '-сынып'])) });
   form.append(submit);
+  card.append(button('Жабылған еркін жауапты ЖИ арқылы бағалау', async () => {
+    const { data } = await authCall(client.auth.getSession());
+    const response = await fetch(supabaseUrl + '/functions/v1/grade-examples', {
+      method: 'POST', headers: { Authorization: 'Bearer ' + data.session.access_token,
+        apikey: supabasePublishableKey, 'Content-Type': 'application/json' }, body: '{}' });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || 'Бағалау іске аспады');
+    await route();
+    message.textContent = result.graded ? 'Бір еркін жауап бағаланды. Нәтижені қарап, растаңыз.' : result.message;
+  }, true));
   await showResults();
 }
 
