@@ -301,8 +301,9 @@ async function showResults(preloaded) {
   if (rows.length) card.append(el('p', 'Жалпы орташа балл · ' + average(rows) + ' / 10'));
   const week = rows.filter(row => Date.parse(row.closes) >= monday.getTime());
   if (week.length) card.append(el('p', 'Осы аптадағы орташа балл · ' + average(week) + ' / 10'));
-  for (const row of rows) {
+  for (const [index, row] of rows.entries()) {
     const item = el('details', '', 'portal-result');
+    item.open = index === 0;
     item.append(el('summary', [row.student_name, row.topic,
       row.attempted === false ? 'Орындалмады · 0 / 10' : row.score + ' / 10'].filter(Boolean).join(' · ')));
     item.append(el('p', row.confirmed ? 'Мұғалім растады' : 'Растау күтілуде'));
