@@ -20,7 +20,8 @@ const taskKinds = { ...formats, boolean: 'Дұрыс немесе бұрыс', s
   ...Object.fromEntries(writingFormats.map((name, index) => ['writing-' + index, name])) };
 const baseFormat = kind => kind.startsWith('writing-') || kind === 'fill' ? 'example' :
   ['boolean', 'select'].includes(kind) ? 'test' : kind;
-const statuses = { scheduled: 'Жоспарланған', open: 'Орындауға ашық', submitted: 'Тапсырылды', closed: 'Мерзімі аяқталды' };
+const statuses = { scheduled: 'Жоспарланған', open: 'Орындауға ашық', submitted: 'Тапсырылды',
+  closed: 'Бағалау күтілуде', graded: 'Бағаланды', missed: 'Орындалмады' };
 let session;
 let workCleanup = () => {};
 let chosenRole = sessionStorage.getItem('komektap-signup-role') || 'teacher';
@@ -281,12 +282,16 @@ function showCalendar(card, rows, student) {
       item.append(el('span', statuses[row.status], 'task-status'));
       if (row.status === 'open') item.append(button('Орындау', () => openWork(row.id)));
     }
+    if (row.student_count != null) {
+      item.append(el('p', 'Жауап бергені: ' + row.answered_count + ' / ' + row.student_count +
+        ' · Бағаланғаны: ' + row.graded_count + ' / ' + row.student_count));
+    }
     card.append(item);
   }
 }
 
-async function showResults() {
-  const rows = await rpc('report');
+async function showResults(preloaded) {
+  const rows = preloaded ?? await rpc('report');
   const card = panel('Нәтижелер мен қатемен жұмыс');
   if (!rows.length) card.append(el('p', 'Мерзімі аяқталған, бағаланған жұмыс әзірше жоқ.'));
   const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Qyzylorda' });
@@ -298,7 +303,8 @@ async function showResults() {
   if (week.length) card.append(el('p', 'Осы аптадағы орташа балл · ' + average(week) + ' / 10'));
   for (const row of rows) {
     const item = el('details', '', 'portal-result');
-    item.append(el('summary', [row.student_name, row.topic, row.score + ' / 10'].filter(Boolean).join(' · ')));
+    item.append(el('summary', [row.student_name, row.topic,
+      row.attempted === false ? 'Орындалмады · 0 / 10' : row.score + ' / 10'].filter(Boolean).join(' · ')));
     item.append(el('p', row.confirmed ? 'Мұғалім растады' : 'Растау күтілуде'));
     if (Array.isArray(row.feedback)) {
       for (const [index, answer] of row.feedback.entries()) {
@@ -347,7 +353,7 @@ async function teacher() {
   const name = field(form, 'Сынып атауы');
   const grade = field(form, 'Сынып деңгейі', { options: Object.fromEntries(Array.from({ length: 7 }, (_, i) => [i + 5, i + 5 + '-сынып'])) });
   form.append(submit);
-  card.append(button('Жабылған жұмысты ЖИ арқылы бағалау', async () => {
+  card.append(button('Жазбаша жауаптарды ЖИ арқылы бағалау', async () => {
     const { session: activeSession } = await authCall(client.auth.getSession());
     const response = await fetch(supabaseUrl + '/functions/v1/grade-examples', {
       method: 'POST', headers: { Authorization: 'Bearer ' + activeSession.access_token,
@@ -584,13 +590,9 @@ async function openWork(id) {
     clearInterval(clock);
     clearTimeout(timer);
     timer = undefined;
-    card.replaceChildren(
-      el('h2', work.topic),
-      el('p', 'Тапсырманың уақыты аяқталды. Оны енді орындау мүмкін емес.'),
-      el('p', 'Уақыты біткенге дейін сақталған жауаптар есепке алынады.'),
-      button('Тапсырмалар тізіміне оралу', route, true),
-    );
-    message.textContent = 'Бұл тапсырма жабылды.';
+    void pending.then(() => route()).then(() => {
+      message.textContent = 'Тапсырма уақыты аяқталды. Нәтиже мен қатемен жұмыс төменде көрсетілді.';
+    }).catch(showError);
   }
   clock = setInterval(updateClock, 250);
   workCleanup = () => { clearInterval(clock); clearTimeout(timer); };
@@ -619,6 +621,7 @@ async function route() {
     return teacher();
   }
   const memberships = await rpc('membership');
+  const results = await rpc('report');
   if (profile.role === 'student') {
     const card = panel('Менің сыныптарым');
     card.append(el('p', memberships.length ? memberships.map(row => row.class).join(', ') : 'Мұғалім тіркелген поштаңызды сынып тізіміне қосқанда сынып осы жерде көрінеді.'));
@@ -632,7 +635,7 @@ async function route() {
       card.append(el('p', row.child + ' · ' + row.class + ' · ' + (row.approved ? 'Расталды' : 'Мұғалім растауы күтілуде')));
     showCalendar(panel('Балаңызға берілген тапсырмалар'), await rpc('family_calendar'), false);
   }
-  await showResults();
+  await showResults(results);
 }
 
 let recovering = false;
