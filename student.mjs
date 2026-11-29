@@ -24,6 +24,7 @@ const statuses = { scheduled: 'Жоспарланған', open: 'Орындау�
   closed: 'Бағалау күтілуде', graded: 'Бағаланды', missed: 'Орындалмады' };
 let session;
 let workCleanup = () => {};
+let resultsRefresh;
 let chosenRole = sessionStorage.getItem('komektap-signup-role') || 'teacher';
 
 function el(tag, text = '', className = '') {
@@ -290,9 +291,10 @@ function showCalendar(card, rows, student) {
   }
 }
 
-async function showResults(preloaded) {
+async function showResults(preloaded, existingCard) {
   const rows = preloaded ?? await rpc('report');
-  const card = panel('Нәтижелер мен қатемен жұмыс');
+  const card = existingCard || panel('Нәтижелер мен қатемен жұмыс');
+  if (existingCard) card.replaceChildren(el('h2', 'Нәтижелер мен қатемен жұмыс'));
   if (!rows.length) card.append(el('p', 'Мерзімі аяқталған, бағаланған жұмыс әзірше жоқ.'));
   const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Qyzylorda' });
   const day = new Date(today + 'T00:00:00+05:00');
@@ -330,6 +332,24 @@ async function showResults(preloaded) {
     }));
     card.append(item);
   }
+  return card;
+}
+
+function watchResults(card, initialRows, refreshCalendar) {
+  let last = JSON.stringify(initialRows);
+  clearInterval(resultsRefresh);
+  resultsRefresh = setInterval(async () => {
+    if (document.hidden) return;
+    try {
+      const rows = await rpc('report');
+      const next = JSON.stringify(rows);
+      if (next !== last) {
+        last = next;
+        await showResults(rows, card);
+      }
+      if (refreshCalendar) await refreshCalendar();
+    } catch (error) { showError(error); }
+  }, 10000);
 }
 
 function studentNotifications(rows) {
@@ -364,10 +384,12 @@ async function teacher() {
     await route();
     message.textContent = result.graded ? 'Бір оқушының жұмысы бағаланды. «Қатемен жұмыс» бөлімінен нәтижені қарап, растаңыз.' : result.message;
   }, true));
-  await showResults();
+  const results = await rpc('report');
+  watchResults(await showResults(results), results);
 }
 
 async function classroom(group) {
+  clearInterval(resultsRefresh);
   const [roster, materials, assignments] = await Promise.all([
     rpc('roster', { p_class: group.id }), rpc('materials', { p_class: group.id }), rpc('teacher_homework', { p_class: group.id }),
   ]);
@@ -406,7 +428,21 @@ async function classroom(group) {
   text.value = materials || '';
   edit.form.append(edit.submit);
   const loadMaterials = materialFiles(resources, group);
-  showCalendar(panel('Жарияланған тапсырмалар', card), assignments, false);
+  const assignmentCard = panel('Жарияланған тапсырмалар', card);
+  showCalendar(assignmentCard, assignments, false);
+  let lastAssignments = JSON.stringify(assignments);
+  resultsRefresh = setInterval(async () => {
+    if (document.hidden) return;
+    try {
+      const current = await rpc('teacher_homework', { p_class: group.id });
+      const next = JSON.stringify(current);
+      if (next !== lastAssignments) {
+        lastAssignments = next;
+        assignmentCard.replaceChildren(el('h2', 'Жарияланған тапсырмалар'));
+        showCalendar(assignmentCard, current, false);
+      }
+    } catch (error) { showError(error); }
+  }, 10000);
   assignmentForm(panel('Жаңа тапсырма', card), group, loadMaterials);
 }
 
@@ -535,6 +571,7 @@ function assignmentForm(card, group, loadMaterials) {
 }
 
 async function openWork(id) {
+  clearInterval(resultsRefresh);
   const work = await rpc('open', { p_id: id });
   if (!work) return route();
   workCleanup();
@@ -602,6 +639,7 @@ async function openWork(id) {
 
 async function route() {
   workCleanup();
+  clearInterval(resultsRefresh);
   account.replaceChildren();
   area.replaceChildren();
   if (!session) return signIn();
@@ -628,15 +666,26 @@ async function route() {
     card.append(el('p', memberships.length ? memberships.map(row => row.class).join(', ') : 'Мұғалім тіркелген поштаңызды сынып тізіміне қосқанда сынып осы жерде көрінеді.'));
     const schedule = await rpc('calendar');
     studentNotifications(schedule);
-    showCalendar(panel('Тапсырма күнтізбесі'), schedule, true);
+    const calendarCard = panel('Тапсырма күнтізбесі');
+    showCalendar(calendarCard, schedule, true);
+    let previousSchedule = JSON.stringify(schedule);
+    const resultsCard = await showResults(results);
+    watchResults(resultsCard, results, async () => {
+      const current = await rpc('calendar');
+      const next = JSON.stringify(current);
+      if (next === previousSchedule) return;
+      previousSchedule = next;
+      calendarCard.replaceChildren(el('h2', 'Тапсырма күнтізбесі'));
+      showCalendar(calendarCard, current, true);
+    });
   } else {
     const card = panel('Балаңыздың сыныбы');
     if (!memberships.length) card.append(el('p', 'Байланыс табылмады. Мұғалім енгізген пошта мен балаңыздың толық аты-жөні сәйкес болуға тиіс.'));
     for (const row of memberships)
       card.append(el('p', row.child + ' · ' + row.class + ' · ' + (row.approved ? 'Расталды' : 'Мұғалім растауы күтілуде')));
     showCalendar(panel('Балаңызға берілген тапсырмалар'), await rpc('family_calendar'), false);
+    watchResults(await showResults(results), results);
   }
-  await showResults(results);
 }
 
 let recovering = false;
