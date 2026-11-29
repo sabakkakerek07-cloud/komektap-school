@@ -1,5 +1,6 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { supabaseUrl, supabasePublishableKey } from './auth-config.mjs';
+import { materialTypes, readMaterial, relevantMaterial } from './materials.mjs';
 
 const client = createClient(supabaseUrl, supabasePublishableKey, { auth: { flowType: 'pkce' } });
 const area = document.querySelector('#workspace');
@@ -10,6 +11,15 @@ const redirectTo = new URL('./', location.href).href;
 const stamp = new Intl.DateTimeFormat('kk-KZ', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Qyzylorda' });
 const roles = { teacher: 'Мұғалім', student: 'Оқушы', guardian: 'Ата-ана' };
 const formats = { test: 'Тест', match: 'Сәйкестендіру', fill: 'Бос орынды толтыру', example: 'Мысал жазу', survey: 'Сауалнама' };
+const writingFormats = ['Қысқа жауап', 'Эссе', 'Мәтін талдау', 'Тілдік талдау', 'Сөйлем құрастыру', 'Қатені түзету',
+  'Ретімен орналастыру', 'Топтастыру', 'Салыстыру', 'Дәлелді жауап', 'Мазмұндама', 'Мәтінді жалғастыру',
+  'Мәтінді ықшамдау', 'Тақырып пен негізгі ойды анықтау', 'Мәтінге жоспар құру', 'Періфраз жасау',
+  'Сөз құрамын талдау', 'Морфологиялық талдау', 'Синтаксистік талдау', 'Тыныс белгілерін қою',
+  'Редакциялау', 'Ресми хат жазу', 'Пікір жазу', 'Кестені мәтінмен толтыру'];
+const taskKinds = { ...formats, boolean: 'Дұрыс немесе бұрыс', select: 'Берілген сөзді не ережені таңдау',
+  ...Object.fromEntries(writingFormats.map((name, index) => ['writing-' + index, name])) };
+const baseFormat = kind => kind.startsWith('writing-') || kind === 'fill' ? 'example' :
+  ['boolean', 'select'].includes(kind) ? 'test' : kind;
 const statuses = { scheduled: 'Жоспарланған', open: 'Орындауға ашық', submitted: 'Тапсырылды', closed: 'Мерзімі аяқталды' };
 let session;
 let workCleanup = () => {};
@@ -79,6 +89,82 @@ async function rpc(name, args) {
   const { data, error } = await client.rpc('komektap_' + name, args);
   if (error) throw error;
   return data;
+}
+
+async function generateDraft(payload) {
+  const { session: activeSession } = await authCall(client.auth.getSession());
+  if (!activeSession) throw new Error('Аккаунтқа қайта кіріңіз.');
+  const response = await fetch(supabaseUrl + '/functions/v1/generate-homework', {
+    method: 'POST', headers: { Authorization: 'Bearer ' + activeSession.access_token,
+      apikey: supabasePublishableKey, 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error || 'Генерация қызметі жауап бермеді.');
+  return result;
+}
+
+function materialFiles(card, group) {
+  const bucket = client.storage.from('class-materials');
+  const folder = group.id;
+  const kind = field(card, 'Файлдың түрі', { options: { ktp: 'Күнтізбелік-тақырыптық жоспар (КТЖ)', book: 'Оқулық' } });
+  const input = field(card, 'Файл қосу', { type: 'file', required: false });
+  input.accept = materialTypes;
+  const listing = el('div');
+  const cache = new Map();
+  const get = async result => {
+    const { data, error } = await result;
+    if (error) throw error;
+    return data;
+  };
+  const files = () => get(bucket.list(folder, { limit: 30, sortBy: { column: 'name', order: 'asc' } }));
+  const filename = name => name.split('!').slice(2).join('!');
+  async function refresh() {
+    const rows = await files();
+    listing.replaceChildren();
+    for (const row of rows) {
+      if (!row.id) continue;
+      const line = el('p', (row.name.startsWith('ktp!') ? 'КТЖ · ' : 'Оқулық · ') + decode(row.name) + ' ');
+      line.append(button('Алып тастау', async () => {
+        await get(bucket.remove([folder + '/' + row.name]));
+        cache.delete(row.name);
+        await refresh();
+      }, true));
+      listing.append(line);
+    }
+  }
+  card.append(button('Файлды жүктеу', async () => {
+    const file = input.files[0];
+    if (!file) throw new Error('Алдымен файл таңдаңыз.');
+    if ((await files()).length >= 30) throw new Error('Сыныпқа 30 файлға дейін жүктеуге болады.');
+    const parts = await readMaterial(file, file.name, (page, total) => {
+      message.textContent = 'Скан-PDF оқылып жатыр · ' + page + ' / ' + total + ' бет';
+    });
+    const name = file.name.replace(/[^\p{L}\p{N}_. -]/gu, '_').slice(-60);
+    const key = kind.value + '!' + crypto.randomUUID() + '!' + encodeURIComponent(name).replaceAll('%','@');
+    await get(bucket.upload(folder + '/' + key,file));
+    cache.set(key,parts);
+    input.value = '';
+    await refresh();
+    message.textContent = 'Файл жүктелді. Мәтіні тапсырма құрастыруға дайын.';
+  }), listing);
+  refresh().catch(() => listing.replaceChildren(el('p','Файл қоймасына қосылу мүмкін болмады.')));
+  function decode(key) { return decodeURIComponent(filename(key).replaceAll('@','%')); }
+  return async topic => {
+    const documents = [];
+    for (const row of await files()) {
+      if (!row.id) continue;
+      const name = decode(row.name);
+      if (!cache.has(row.name)) {
+        const file = await get(bucket.download(folder + '/' + row.name));
+        cache.set(row.name, await readMaterial(file, name, (page, total) => {
+          message.textContent = name + ' · мәтін тану · ' + page + ' / ' + total + ' бет';
+        }));
+      }
+      documents.push({ name, kind: row.name.split('!')[0], parts: cache.get(row.name) });
+    }
+    return relevantMaterial(documents,topic);
+  };
 }
 
 async function authCall(result) {
@@ -215,10 +301,15 @@ async function showResults() {
     item.append(el('summary', [row.student_name, row.topic, row.score + ' / 10'].filter(Boolean).join(' · ')));
     item.append(el('p', row.confirmed ? 'Мұғалім растады' : 'Растау күтілуде'));
     if (Array.isArray(row.feedback)) {
-      for (const answer of row.feedback) {
+      for (const [index, answer] of row.feedback.entries()) {
         if (typeof answer.score === 'number') {
-          item.append(el('h3', answer.question), el('p', 'Жауап · ' + (answer.response || 'Бос')),
-            el('p', 'ЖИ бағасы: ' + answer.score + ' / 10. ' + (answer.explanation || '')));
+          const status = answer.score === 10 ? 'Дұрыс' : answer.score > 0 ? 'Жартылай дұрыс' : 'Қате';
+          item.append(el('h3', (index + 1) + '-сұрақ · ' + answer.question),
+            el('p', 'Оқушы жауабы · ' + (answer.response || 'Жауап берілмеген')),
+            el('p', status + ' · ' + answer.score + ' / 10'));
+          if (answer.mistake) item.append(el('p', 'Қате кеткен жер · ' + answer.mistake));
+          if (answer.explanation) item.append(el('p', 'ЖИ түсіндірмесі · ' + answer.explanation));
+          if (answer.correction || answer.answer) item.append(el('p', 'Дұрыс жауап немесе үлгі · ' + (answer.correction || answer.answer)));
           continue;
         }
         item.append(el('h3', answer.question), el('p', 'Жауап · ' + (answer.response || 'Бос')),
@@ -256,7 +347,7 @@ async function teacher() {
   const name = field(form, 'Сынып атауы');
   const grade = field(form, 'Сынып деңгейі', { options: Object.fromEntries(Array.from({ length: 7 }, (_, i) => [i + 5, i + 5 + '-сынып'])) });
   form.append(submit);
-  card.append(button('Жабылған еркін жауапты ЖИ арқылы бағалау', async () => {
+  card.append(button('Жабылған жұмысты ЖИ арқылы бағалау', async () => {
     const { session: activeSession } = await authCall(client.auth.getSession());
     const response = await fetch(supabaseUrl + '/functions/v1/grade-examples', {
       method: 'POST', headers: { Authorization: 'Bearer ' + activeSession.access_token,
@@ -264,7 +355,7 @@ async function teacher() {
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || 'Бағалау іске аспады');
     await route();
-    message.textContent = result.graded ? 'Бір еркін жауап бағаланды. Нәтижені қарап, растаңыз.' : result.message;
+    message.textContent = result.graded ? 'Бір оқушының жұмысы бағаланды. «Қатемен жұмыс» бөлімінен нәтижені қарап, растаңыз.' : result.message;
   }, true));
   await showResults();
 }
@@ -276,19 +367,22 @@ async function classroom(group) {
   area.replaceChildren(button('Сыныптарға оралу', route, true));
   const card = panel(group.name + ' · ' + group.grade + '-сынып');
   const rosterCard = panel('Оқушылар', card);
+  rosterCard.append(el('p', 'Осы жерге пошта қосылғанда хат пен код жіберілмейді. Оқушы тізімдегі поштамен «Google арқылы кіру» батырмасын басып, «Оқушы» рөлін таңдайды.'));
   if (!roster.length) rosterCard.append(el('p', 'Оқушы тізімі бос.'));
-  for (const row of roster) rosterCard.append(el('p', row.learner_name + ' · ' + row.learner_email + ' · ' + (row.student ? 'Тіркелген' : 'Тіркелу күтілуде')));
+  for (const row of roster) rosterCard.append(el('p', row.learner_name + ' · ' + row.learner_email + ' · ' + (row.student ? 'Сыныпқа қосылған' : 'Тізімге енгізілді · осы поштамен кірсін')));
   const add = formIn(rosterCard, 'Оқушыны қосу', async () => {
     await rpc('add_learner', { p_class: group.id, p_name: name.value, p_email: email.value, p_parent: parent.value });
     await classroom(group);
+    message.textContent = 'Оқушы мен ата-ана пошталары тізімге сақталды. Екеуі де сайтқа өз Google поштасымен кіреді.';
   });
   const name = field(add.form, 'Оқушының аты-жөні');
   const email = field(add.form, 'Оқушының поштасы', { type: 'email', maxlength: 254 });
   const parent = field(add.form, 'Ата-ана поштасы', { type: 'email', maxlength: 254 });
   add.form.append(add.submit);
   const parents = panel('Ата-аналар', card);
+  parents.append(el('p', 'Ата-ана осы тізімдегі Google поштасымен кіріп, «Ата-ана» рөлін таңдайды. Баланың аты-жөнін тізімдегідей жазғаннан кейін өтінімді осы жерден растайсыз.'));
   for (const row of roster) {
-    parents.append(el('p', row.learner_name + ' · ' + row.guardian_email + ' · ' + (row.guardian_approved ? 'Расталған' : row.guardian_request ? 'Өтінім бар' : 'Өтінім түскен жоқ')));
+    parents.append(el('p', row.learner_name + ' · ' + row.guardian_email + ' · ' + (row.guardian_approved ? 'Расталған' : row.guardian_request ? (row.student ? 'Растауға дайын' : 'Алдымен оқушы осы сайтқа кірсін') : 'Пошта тізімде · ата-ана осы поштамен кірсін')));
     if (row.student && row.guardian_request && !row.guardian_approved)
       parents.append(button('Ата-ана байланысын растау', async () => {
         await rpc('approve_guardian', { p_roster: row.id });
@@ -301,58 +395,136 @@ async function classroom(group) {
     await rpc('materials', { p_class: group.id, p_text: text.value });
     message.textContent = 'Оқу материалдары сақталды.';
   });
-  const text = field(edit.form, 'Жоспар, тақырыптар және оқулық сілтемелері', { type: 'textarea', required: false, maxlength: 20000 });
+  const text = field(edit.form, 'Оқу материалдарына қысқаша ескертпе', { type: 'textarea', required: false, maxlength: 20000 });
   text.value = materials || '';
   edit.form.append(edit.submit);
+  const loadMaterials = materialFiles(resources, group);
   showCalendar(panel('Жарияланған тапсырмалар', card), assignments, false);
-  assignmentForm(panel('Жаңа тапсырма', card), group);
+  assignmentForm(panel('Жаңа тапсырма', card), group, loadMaterials);
 }
 
-function assignmentForm(card, group) {
+function assignmentForm(card, group, loadMaterials) {
   card.append(el('p', 'Ашылу және жабылу уақыты Қазақстан уақытымен (UTC+5) көрсетіледі.'));
   const questions = [];
+  let busy = false;
+  let draftContext;
   const { form, submit } = formIn(card, 'Тапсырманы жариялау', async () => {
-    await rpc('assign', { p_class: group.id, p_topic: topic.value, p_rule: rule.value,
+    if (busy || draftContext !== context() || !questions.length) throw new Error('Алдымен тапсырманы генерациялаңыз.');
+    const selectedFormat = baseFormat(format.value);
+    await rpc('assign_generated', { p_class: group.id, p_topic: topic.value, p_rule: rule.value,
       p_opens: new Date(opens.value + '+05:00').toISOString(), p_closes: new Date(closes.value + '+05:00').toISOString(),
-      p_format: format.value, p_questions: questions.map(q => ({
-        prompt: q.prompt.value, answer: format.value === 'survey' ? 'Қатысу' : q.answer.value,
+      p_format: selectedFormat, p_questions: questions.map(q => ({
+        prompt: q.prompt.value, answer: selectedFormat === 'survey' ? 'Қатысу' : q.answer.value,
         explanation: q.explanation.value, choices: q.choices.value.split('\n').map(item => item.trim()).filter(Boolean),
       })) });
     await classroom(group);
     message.textContent = 'Тапсырма жарияланды.';
   });
-  const format = field(form, 'Тапсырма түрі', { options: formats });
+  const format = field(form, 'Тапсырма түрі', { options: taskKinds });
   const topic = field(form, 'Тақырып');
-  const rule = field(form, 'Ереже және анықтама', { type: 'textarea', maxlength: 10000 });
   const opens = field(form, 'Ашылу уақыты', { type: 'datetime-local' });
   const closes = field(form, 'Жабылу уақыты', { type: 'datetime-local' });
+  const count = field(form, 'Сұрақ саны', { type: 'number' });
+  Object.assign(count, { min: '1', max: '30', step: '1', value: '5' });
+  const draft = el('div');
+  const curriculum = el('div');
+  const rule = field(draft, 'Ереже және анықтама', { type: 'textarea', maxlength: 10000 });
+  const sources = el('div');
   const list = el('div');
-  const add = button('Сұрақ қосу', () => addQuestion(), true);
-  form.append(list, add, submit);
+  const context = () => JSON.stringify([topic.value.trim(), format.value, Number(count.value)]);
+  function updateDraftState() {
+    const current = draftContext === context();
+    draft.hidden = !current;
+    submit.disabled = !current || busy;
+    for (const node of draft.querySelectorAll('button')) node.disabled = busy;
+  }
+  async function requestDraft(row) {
+    if (busy || !topic.reportValidity() || !count.reportValidity()) return;
+    const expected = context();
+    const currentTopic = topic.value.trim();
+    const kind = format.value;
+    const selectedFormat = baseFormat(kind);
+    busy = true;
+    updateDraftState();
+    message.textContent = 'КТЖ, оқулықтар мен интернет деректері қаралып жатыр…';
+    try {
+      const materials = await loadMaterials(currentTopic);
+      const result = await generateDraft({ classId:group.id, topic:currentTopic, format:taskKinds[kind],
+        count:row ? 1 : Number(count.value), materials, replace:row?.prompt.value,
+        mode:selectedFormat === 'survey' ? 'survey' : ['test','match'].includes(selectedFormat) ? 'choice' : 'text',
+      });
+      if (expected !== context()) throw new Error('Тапсырма параметрлері өзгерді. Қайта генерациялаңыз.');
+      if (row) {
+        fillQuestion(row, result.questions[0]);
+      } else {
+        questions.length = 0;
+        list.replaceChildren();
+        rule.value = result.rule;
+        for (const item of result.questions) addQuestion(item);
+        curriculum.replaceChildren();
+        if (result.period) curriculum.append(el('p', 'Кезең · ' + result.period));
+        curriculum.append(el('p', result.objective ? 'Оқу мақсаты · ' + result.objective : 'КТЖ-дан осы тақырыпқа сәйкес оқу мақсаты табылмады.'));
+        if (result.evidence) curriculum.append(el('p', result.evidence));
+        sources.replaceChildren();
+        if (result.searchNote) sources.append(el('p', result.searchNote));
+        for (const source of result.sources) {
+          const link = el('a', source.title);
+          link.href = source.url;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          const line = el('p');
+          line.append(link);
+          sources.append(line);
+        }
+        draftContext = expected;
+      }
+      message.textContent = row ? 'Сұрақ ауыстырылды.' : 'Тапсырма дайын. Тексеріп, жариялай аласыз.';
+    } finally {
+      busy = false;
+      updateDraftState();
+    }
+  }
+  const generate = button('Генерациялау', () => requestDraft());
+  draft.prepend(curriculum);
+  draft.append(sources,list,submit);
+  form.append(generate,draft);
   function adapt() {
-    const choiceFormat = ['test', 'match', 'survey'].includes(format.value);
+    const selected = baseFormat(format.value);
+    const choiceFormat = ['test', 'match', 'survey'].includes(selected);
     for (const q of questions) {
       q.choices.parentElement.hidden = !choiceFormat;
       q.choices.required = choiceFormat;
-      q.answer.parentElement.hidden = format.value === 'survey';
-      q.answer.required = format.value !== 'survey';
+      q.answer.parentElement.hidden = selected === 'survey';
+      q.answer.required = selected !== 'survey';
     }
   }
-  function addQuestion() {
+  function fillQuestion(controls, item) {
+    for (const name of ['prompt','answer','explanation','choices']) {
+      controls[name].value = name === 'choices' ? item.choices.join('\n') : item[name];
+      controls[name].readOnly = true;
+    }
+  }
+  function addQuestion(item) {
     if (questions.length >= 30) return;
     const row = el('fieldset');
     row.append(el('legend', 'Сұрақ ' + (questions.length + 1)));
-    questions.push({
+    const controls = {
       prompt: field(row, 'Сұрақ немесе тапсырма', { type: 'textarea', maxlength: 2000 }),
       choices: field(row, 'Жауап нұсқалары (әр жолға бір нұсқа)', { type: 'textarea', maxlength: 3010 }),
       answer: field(row, 'Дұрыс жауап', { maxlength: 2000 }),
       explanation: field(row, 'Түсіндірме немесе бағалау өлшемдері', { type: 'textarea', maxlength: 2000 }),
-    });
+    };
+    questions.push(controls);
+    fillQuestion(controls,item);
+    row.append(button('Сұрақты өзгерту', () => {
+      for (const input of Object.values(controls)) input.readOnly = false;
+      controls.prompt.focus();
+    }, true),button('Сұрақты қайта генерациялау', () => requestDraft(controls), true));
     list.append(row);
     adapt();
   }
-  format.onchange = adapt;
-  addQuestion();
+  for (const input of [format,topic,count]) input.addEventListener('input',updateDraftState);
+  updateDraftState();
 }
 
 async function openWork(id) {
