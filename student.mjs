@@ -759,17 +759,23 @@ function assignmentForm(card, group, loadMaterials) {
   const draftKey='komektap-draft-v2:'+session.user.id+':'+group.id;
   let restoring=true;
   const { form, submit } = formIn(card, 'Тапсырманы жариялау', async () => {
-    if(!opens.valid()||!closes.valid())return;
-    if(closes.value<=opens.value)throw new Error('Жабылу уақыты ашылудан кейін болуы керек.');
+    const immediate=startMode.value==='now';
+    if(immediate){if(!minutesInput.reportValidity())return;}
+    else {
+      if(!opens.valid()||!closes.valid())return;
+      if(closes.value<=opens.value)throw new Error('Жабылу уақыты ашылудан кейін болуы керек.');
+      if(Date.parse(closes.value+'+05:00')<=Date.now())throw new Error('Аяқталу уақыты өтіп кетті. Жаңа уақыт қойыңыз немесе «Жариялағанда бірден ашу» таңдаңыз.');
+    }
     if (busy || draftContext !== context() || !questions.length) throw new Error('Алдымен тапсырманы генерациялаңыз.');
     const selectedFormat = baseFormat(format.value);
-    await rpc('assign_generated', { p_class: group.id, p_topic: topic.value, p_rule: (games[format.value] ? 'Ойын · '+games[format.value][0]+'\n' : '') + rule.value,
-      p_opens: new Date(opens.value + '+05:00').toISOString(), p_closes: new Date(closes.value + '+05:00').toISOString(),
+    await rpc(immediate?'assign_now':'assign_generated', { p_class: group.id, p_topic: topic.value, p_rule: (games[format.value] ? 'Ойын · '+games[format.value][0]+'\n' : '') + rule.value,
+      ...(immediate?{p_minutes:Number(minutesInput.value)}:{p_opens: new Date(opens.value + '+05:00').toISOString(), p_closes: new Date(closes.value + '+05:00').toISOString()}),
       p_format: selectedFormat, p_questions: questions.map(q => ({
         prompt: q.prompt.value, answer: selectedFormat === 'survey' ? 'Қатысу' : q.answer.value,
         explanation: q.explanation.value, choices: q.choices.value.split('\n').map(item => item.trim()).filter(Boolean),
       })) });
     localStorage.removeItem(draftKey);
+    sessionStorage.setItem('komektap-tab:'+session.user.id+':'+group.id+':Тапсырмалар|Жаңа тапсырма|Оқушылар|Ата-аналар|Оқу материалдары','0');
     await classroom(group);
     message.textContent = 'Тапсырма жарияланды.';
   });
@@ -799,9 +805,22 @@ function assignmentForm(card, group, loadMaterials) {
   const topic=field(form,'Тақырып');
   const difficulty=field(form,'Қиындығы',{options:{'':'Деңгейді таңдаңыз',easy:'Оңай',medium:'Орташа',hard:'Қиын'}});
   form.append(el('h3','3. Орындау уақыты'));
+
+  const startMode=field(form,'Қашан ашылады?',{options:{scheduled:'Белгіленген уақытта ашу',now:'Жариялағанда бірден ашу'}});
+  const timeNote=el('p','','field-hint');form.append(timeNote);
   const opens=calendarInput(form,'Ашылуы'),closes=calendarInput(form,'Аяқталуы');
+  const minutesInput=field(form,'Орындау ұзақтығы (минут)',{type:'number'});
+  Object.assign(minutesInput,{min:'1',max:'240',step:'1',value:''});
+  function syncStart(){
+    const now=startMode.value==='now';
+    for(const picker of [opens,closes]){picker.section.hidden=now;for(const input of picker.section.querySelectorAll('input,button'))input.disabled=now;}
+    minutesInput.parentElement.hidden=!now;minutesInput.disabled=!now;minutesInput.required=now;
+    timeNote.textContent=now?'Уақыт «Тапсырманы жариялау» басылғанда басталады. Дайындауға кеткен уақыт есептелмейді. Барлық оқушыға бірдей мерзім беріледі.':'Күнтізбеден басталу және аяқталу уақытын таңдаңыз. Барлық оқушыға бірдей уақытта ашылады.';
+  }
+  startMode.addEventListener('change',syncStart);syncStart();
   const durations=el('div','','duration-options');durations.append(el('span','Ұзақтығы:'));
   for(const minutes of [15,30,45,60])durations.append(button(minutes+' минут',()=>{
+    if(startMode.value==='now'){minutesInput.value=String(minutes);form.dispatchEvent(new Event('input',{bubbles:true}));return;}
     if(!opens.valid())return;
     const date=new Date(new Date(opens.value+'+05:00').getTime()+minutes*60000+5*3600000);
     closes.value=date.toISOString().slice(0,16);form.dispatchEvent(new Event('input',{bubbles:true}));
@@ -825,7 +844,6 @@ function assignmentForm(card, group, loadMaterials) {
     if(busy)return;
     for(const control of [mode,topic,difficulty,count]) if(!control.reportValidity())return;
     if(!format.value)throw new Error('Тапсырма форматын немесе ойын үлгісін таңдаңыз.');
-    if(closes.value<=opens.value)throw new Error('Жабылу уақыты ашылудан кейін болуы керек.');
     const expected = context();
     const currentTopic = topic.value.trim();
     const kind = format.value;
@@ -923,7 +941,7 @@ function assignmentForm(card, group, loadMaterials) {
   function persistDraft(){
     if(restoring)return;
     try{
-      localStorage.setItem(draftKey,JSON.stringify({mode:mode.value,format:format.value,topic:topic.value,difficulty:difficulty.value,opens:opens.value,closes:closes.value,count:count.value,rule:rule.value,draftContext,questions:questions.map(q=>Object.fromEntries(Object.entries(q).map(([k,c])=>[k,c.value])))}));
+      localStorage.setItem(draftKey,JSON.stringify({startMode:startMode.value,minutes:minutesInput.value,mode:mode.value,format:format.value,topic:topic.value,difficulty:difficulty.value,opens:opens.value,closes:closes.value,count:count.value,rule:rule.value,draftContext,questions:questions.map(q=>Object.fromEntries(Object.entries(q).map(([k,c])=>[k,c.value])))}));
       savedState.textContent='Сақталды · осы браузерде';
     }catch{savedState.textContent='Құрылғыға сақтау мүмкін болмады. Бетті жаппаңыз.';}
   }
@@ -934,6 +952,7 @@ function assignmentForm(card, group, loadMaterials) {
     if(cached){
       for(const [key,input] of Object.entries({mode,format,topic,difficulty,count,rule}))input.value=cached[key]||'';
       opens.value=cached.opens;closes.value=cached.closes;
+      startMode.value=cached.startMode||'scheduled';minutesInput.value=cached.minutes||'';syncStart();
       for(const q of cached.questions||[])addQuestion({...q,choices:q.choices.split('\n')});
       draftContext=cached.draftContext;syncMode();savedState.textContent='Сақталған жоба қалпына келтірілді.';
     }
