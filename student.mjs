@@ -18,7 +18,15 @@ const writingFormats = ['Қысқа жауап', 'Эссе', 'Мәтін тал�
   'Редакциялау', 'Ресми хат жазу', 'Пікір жазу', 'Кестені мәтінмен толтыру'];
 const taskKinds = { ...formats, boolean: 'Дұрыс немесе бұрыс', select: 'Берілген сөзді не ережені таңдау',
   ...Object.fromEntries(writingFormats.map((name, index) => ['writing-' + index, name])) };
-const baseFormat = kind => kind.startsWith('writing-') || kind === 'fill' ? 'example' :
+const games = {
+  detective:['Тіл детективі','Сөйлемнен қатені тауып, дұрыс түзетуді таңда','Із'],
+  bridge:['Сөз көпірі','Бос орынға лайық сөзді таңдап, сөйлемді аяқта','Көпір'],
+  vault:['Шифр сандығы','Тілдік жұмбақтың шешуін тап','Құлып'],
+  trail:['Оқиға жолы','Шағын оқиғаның келесі сөйлемін грамматикаға сай таңда','Аялдама'],
+  lab:['Сөз зертханасы','Түбірге берілген қосымшаны жалғағандағы дұрыс тұлғаны таңда','Тәжірибе'],
+  duel:['Тіл төрешісі','Екі пікірдің арасынан нақты тілдік дәлелді таңда','Раунд']
+};
+const baseFormat = kind => games[kind] ? 'test' : kind.startsWith('writing-') || kind === 'fill' ? 'example' :
   ['boolean', 'select'].includes(kind) ? 'test' : kind;
 const statuses = { scheduled: 'Жоспарланған', open: 'Орындауға ашық', submitted: 'Тапсырылды',
   closed: 'Бағалау күтілуде', graded: 'Бағаланды', missed: 'Орындалмады' };
@@ -44,6 +52,7 @@ function panel(heading, target = area) {
 }
 
 function showError(error) {
+  message.setAttribute('role','alert');
   message.textContent = error.message || 'Сұрауды орындау мүмкін болмады.';
 }
 
@@ -501,7 +510,7 @@ async function teacher() {
     await route();
   });
   const name = field(form, 'Сынып атауы');
-  const grade = field(form, 'Сынып деңгейі', { options: Object.fromEntries(Array.from({ length: 7 }, (_, i) => [i + 5, i + 5 + '-сынып'])) });
+  const grade = field(form, 'Сынып деңгейі', { options: {'':'Сыныпты таңдаңыз', ...Object.fromEntries(Array.from({ length: 7 }, (_, i) => [i + 5, i + 5 + '-сынып']))} });
   form.append(submit);
   const archive = reveal(card, 'Жойылғандарды көру және қалпына келтіру');
   const archived = await rpc('archived');
@@ -555,18 +564,32 @@ async function classroom(group) {
   area.replaceChildren(button('Сыныптарға оралу', route, true));
   const card = panel(group.name + ' · ' + group.grade + '-сынып');
   const rosterCard = panel('Оқушылар', card);
-  rosterCard.append(el('p', 'Осы жерге пошта қосылғанда хат пен код жіберілмейді. Оқушы тізімдегі поштамен «Google арқылы кіру» батырмасын басып, «Оқушы» рөлін таңдайды.'));
   if (!roster.length) rosterCard.append(el('p', 'Оқушы тізімі бос.'));
   for (const row of roster) rosterCard.append(el('p', row.learner_name + ' · ' + row.learner_email + ' · ' + (row.student ? 'Сыныпқа қосылған' : 'Тізімге енгізілді · осы поштамен кірсін')));
-  const add = formIn(reveal(rosterCard, '+ Оқушы қосу'), 'Оқушыны қосу', async () => {
-    await rpc('add_learner', { p_class: group.id, p_name: name.value, p_email: email.value, p_parent: parent.value });
-    await classroom(group);
-    message.textContent = 'Оқушы мен ата-ана пошталары тізімге сақталды. Екеуі де сайтқа өз Google поштасымен кіреді.';
+  let selectedEmail='';
+  const add=formIn(reveal(rosterCard,'+ Оқушы қосу'),'Сыныпқа қосу',async()=>{
+    if(selectedEmail!==email.value.trim().toLowerCase()) throw new Error('Алдымен іздеу нәтижесінен оқушыны таңдаңыз.');
+    await rpc('link_student',{p_class:group.id,p_email:selectedEmail,p_first:first.value,p_last:last.value,p_parent:parent.value});
+    await classroom(group); message.textContent='Оқушы сыныпқа қосылды.';
   });
-  const name = field(add.form, 'Оқушының аты-жөні');
-  const email = field(add.form, 'Оқушының поштасы', { type: 'email', maxlength: 254 });
-  const parent = field(add.form, 'Ата-ана поштасы', { type: 'email', maxlength: 254 });
-  add.form.append(add.submit);
+  const email=field(add.form,'Оқушының тіркелген поштасы',{type:'email'});
+  const found=el('div');found.setAttribute('aria-live','polite');
+  const reset=()=>{selectedEmail='';found.replaceChildren();};email.oninput=reset;
+  function gmail(input){return button('@gmail.com',()=>{input.value=input.value.trim().split('@')[0]+'@gmail.com';input.dispatchEvent(new Event('input'));input.focus();},true);}
+  add.form.append(gmail(email),button('Оқушыны іздеу',async()=>{
+    reset();if(!email.reportValidity())return;
+    const query=email.value.trim().toLowerCase();
+    const rows=await rpc('find_student',{p_class:group.id,p_email:query});
+    if(query!==email.value.trim().toLowerCase())return;
+    if(!rows.length){found.textContent='Осы поштада расталған оқушы аккаунты табылмады.';return;}
+    const row=rows[0];
+    found.append(button(row.full_name+' · '+row.email,()=>{
+      selectedEmail=query;found.textContent='Таңдалды · '+row.full_name;
+    },true));
+  },true),found);
+  const first=field(add.form,'Аты'),last=field(add.form,'Тегі');
+  for(const input of [first,last]) {input.maxLength=59;input.oninput=()=>input.setCustomValidity(/^[\p{L}][\p{L}\p{M} ’'-]*$/u.test(input.value)?'':'Аты мен тегін әріптермен жазыңыз.');}
+  const parent=field(add.form,'Ата-ананың поштасы',{type:'email'});add.form.append(gmail(parent),add.submit);
   const parents = panel('Ата-аналар', card);
   parents.append(el('p', 'Ата-ана осы тізімдегі Google поштасымен кіріп, «Ата-ана» рөлін таңдайды. Баланың аты-жөнін тізімдегідей жазғаннан кейін өтінімді осы жерден растайсыз.'));
   for (const row of roster) {
@@ -623,9 +646,10 @@ function assignmentForm(card, group, loadMaterials) {
   let busy = false;
   let draftContext;
   const { form, submit } = formIn(card, 'Тапсырманы жариялау', async () => {
+    if(closes.value<=opens.value)throw new Error('Жабылу уақыты ашылудан кейін болуы керек.');
     if (busy || draftContext !== context() || !questions.length) throw new Error('Алдымен тапсырманы генерациялаңыз.');
     const selectedFormat = baseFormat(format.value);
-    await rpc('assign_generated', { p_class: group.id, p_topic: topic.value, p_rule: rule.value,
+    await rpc('assign_generated', { p_class: group.id, p_topic: topic.value, p_rule: (games[format.value] ? 'Ойын · '+games[format.value][0]+'\n' : '') + rule.value,
       p_opens: new Date(opens.value + '+05:00').toISOString(), p_closes: new Date(closes.value + '+05:00').toISOString(),
       p_format: selectedFormat, p_questions: questions.map(q => ({
         prompt: q.prompt.value, answer: selectedFormat === 'survey' ? 'Қатысу' : q.answer.value,
@@ -634,18 +658,38 @@ function assignmentForm(card, group, loadMaterials) {
     await classroom(group);
     message.textContent = 'Тапсырма жарияланды.';
   });
-  const format = field(form, 'Тапсырма түрі', { options: taskKinds });
+  const format = field(form, 'Тапсырма түрі', { options: {'':'Таңдаңыз',...taskKinds,...Object.fromEntries(Object.entries(games).map(([k,v])=>[k,'Ойын · '+v[0]]))} });
   const topic = field(form, 'Тақырып');
-  const opens = field(form, 'Ашылу уақыты', { type: 'datetime-local' });
-  const closes = field(form, 'Жабылу уақыты', { type: 'datetime-local' });
+  const difficulty=field(form,'Қиындығы',{options:{'':'Таңдаңыз',easy:'Оңай',medium:'Орташа',hard:'Қиын'}});
+  const today=new Date(Date.now()+5*3600000);
+  const months={'':'Айды таңдаңыз'};
+  for(let i=0;i<13;i++){
+    const date=new Date(Date.UTC(today.getUTCFullYear(),today.getUTCMonth()+i,1));
+    months[date.toISOString().slice(0,7)]=date.toLocaleDateString('kk-KZ',{month:'long',timeZone:'UTC',...(date.getUTCFullYear()!==today.getUTCFullYear()?{year:'numeric'}:{})});
+  }
+  function dateTime(label){
+    const section=el('fieldset','','schedule-picker');section.append(el('legend',label+' уақыты'));form.append(section);
+    const month=field(section,'Ай',{options:months}),day=field(section,'Күн',{options:{'':'Күн'}}),clock=field(section,'Сағат',{type:'time'});
+    const refresh=()=>{
+      day.replaceChildren(new Option('Күн',''));
+      if(!month.value)return;
+      const [year,m]=month.value.split('-').map(Number);
+      const days=new Date(Date.UTC(year,m,0)).getUTCDate();
+      for(let n=1;n<=days;n++){const iso=month.value+'-'+String(n).padStart(2,'0');if(iso>=today.toISOString().slice(0,10))day.add(new Option(n,iso));}
+    };
+    month.onchange=refresh;
+    for(const [n,text] of ['Бүгін','Ертең'].entries())section.append(button(text,()=>{const iso=new Date(+today+n*86400000).toISOString().slice(0,10);month.value=iso.slice(0,7);refresh();day.value=iso;clock.focus();},true));
+    return {get value(){return day.value+'T'+clock.value},day,clock};
+  }
+  const opens=dateTime('Ашылу'),closes=dateTime('Жабылу');
   const count = field(form, 'Сұрақ саны', { type: 'number' });
-  Object.assign(count, { min: '1', max: '30', step: '1', value: '5' });
+  Object.assign(count, { min: '1', max: '30', step: '1', value: '' });
   const draft = el('div');
   const curriculum = el('div');
   const rule = field(draft, 'Ереже және анықтама', { type: 'textarea', maxlength: 10000 });
   const sources = el('div');
   const list = el('div');
-  const context = () => JSON.stringify([topic.value.trim(), format.value, Number(count.value)]);
+  const context = () => JSON.stringify([topic.value.trim(), format.value, Number(count.value),difficulty.value]);
   function updateDraftState() {
     const current = draftContext === context();
     draft.hidden = !current;
@@ -653,7 +697,9 @@ function assignmentForm(card, group, loadMaterials) {
     for (const node of draft.querySelectorAll('button')) node.disabled = busy;
   }
   async function requestDraft(row) {
-    if (busy || !topic.reportValidity() || !count.reportValidity()) return;
+    if(busy)return;
+    for(const control of [format,topic,difficulty,opens.day,opens.clock,closes.day,closes.clock,count]) if(!control.reportValidity())return;
+    if(closes.value<=opens.value)throw new Error('Жабылу уақыты ашылудан кейін болуы керек.');
     const expected = context();
     const currentTopic = topic.value.trim();
     const kind = format.value;
@@ -667,7 +713,7 @@ function assignmentForm(card, group, loadMaterials) {
     try {
       const materials = await loadMaterials(currentTopic);
       activity.textContent = currentTopic + (row ? ' · Сұрақ жаңартылып жатыр…' : ' · '+count.value+' сұрақ жасалып жатыр…');
-      const result = await generateDraft({ classId:group.id, topic:currentTopic, format:taskKinds[kind],
+      const result = await generateDraft({ classId:group.id, topic:currentTopic, format:(games[kind]?.[1] || taskKinds[kind])+' · Деңгей: '+difficulty.selectedOptions[0].textContent,
         count:row ? 1 : Number(count.value), materials, replace:row?.prompt.value,
         mode:selectedFormat === 'survey' ? 'survey' : ['test','match'].includes(selectedFormat) ? 'choice' : 'text',
       });
@@ -745,7 +791,7 @@ function assignmentForm(card, group, loadMaterials) {
     list.append(row);
     adapt();
   }
-  for (const input of [format,topic,count]) input.addEventListener('input',updateDraftState);
+  for (const input of [format,topic,count,difficulty]) input.addEventListener('input',updateDraftState);
   updateDraftState();
 }
 
@@ -808,6 +854,19 @@ async function openWork(id) {
       input.value=answers[question.id] || ''; input.oninput=()=>record(input.value);
     }
     card.append(box);
+  }
+  const game=Object.values(games).find(g=>work.rule.startsWith('Ойын · '+g[0]+'\n'));
+  if(game){
+    const boxes=[...card.querySelectorAll('.quiz-question')];
+    const board=el('div','','game-board');
+    const stage=el('strong'),map=el('div','','game-map');
+    const prev=button('Алдыңғы',()=>move(pos-1),true);
+    const next=button('Келесі',()=>move(pos+1));
+    let pos=0;
+    const steps=boxes.map((box,i)=>button(String(i+1),()=>move(i),true));
+    function move(i){pos=Math.max(0,Math.min(boxes.length-1,i));boxes.forEach((box,j)=>box.hidden=j!==pos);steps.forEach((b,j)=>{b.setAttribute('aria-current',j===pos?'step':'false');b.textContent=(answers[work.questions[j].id]?'✓ ':'')+(j+1);});stage.textContent=game[2]+' '+(pos+1)+' / '+boxes.length;prev.hidden=pos===0;next.hidden=pos===boxes.length-1;}
+    map.append(...steps);board.append(el('h3',game[0]),el('p',game[1]),stage,map,prev,next);
+    card.insertBefore(board,boxes[0]);card.addEventListener('input',()=>queueMicrotask(()=>move(pos)));move(0);
   }
   const submit = button('Тапсыру', async () => {
     clearTimeout(timer);
