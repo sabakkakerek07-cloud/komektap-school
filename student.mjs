@@ -809,7 +809,8 @@ function assignmentForm(card, group, loadMaterials) {
     choice.className='secondary game-choice';choice.dataset.game=key;choice.append(icon(symbols[key]),el('strong',game[0]),el('span',game[1].split('.')[0]),el('small','+ Кезең қосу'));gameGallery.append(choice);
   }
   gameGallery.append(itinerary);
-  function syncMode(reset=false){gameGallery.hidden=mode.value!=='game';format.parentElement.hidden=!gameGallery.hidden;
+  function syncMode(reset=false){if(mode.value==='game'&&!document.querySelector('#mission-style')){const link=el('link');link.id='mission-style';link.rel='stylesheet';link.href='./mission.css';document.head.append(link);}
+    gameGallery.hidden=mode.value!=='game';format.parentElement.hidden=!gameGallery.hidden;
     if(reset){format.value='';count.value='';}syncSequence();}
   mode.addEventListener('change',()=>{syncMode(true);updateDraftState();});
   form.append(gameGallery);
@@ -845,10 +846,14 @@ function assignmentForm(card, group, loadMaterials) {
   const rule = field(draft, 'Ереже және анықтама', { type: 'textarea', maxlength: 10000 });
   const sources = el('div');
   const list = el('div');
+  const preview = el('div','','game-preview');
+  const previewStage = el('div','','game-preview-stage');
+  const editor = el('details','','game-editor');editor.append(el('summary','Кезеңдердің мәтінін өзгерту'),list);
   const context = () => JSON.stringify([mode.value,mode.value==='game'?sequence:[],topic.value.trim(), format.value, Number(count.value),difficulty.value]);
   function updateDraftState() {
     const current = draftContext === context();
     draft.hidden = !current;
+    if(current) refreshPreview();
     submit.disabled = !current || busy;
     for (const node of draft.querySelectorAll('button')) node.disabled = busy;
   }
@@ -916,9 +921,36 @@ function assignmentForm(card, group, loadMaterials) {
       persistDraft();
     }
   }
+  async function previewGame(){
+    const active=questions.map((q,i)=>({id:String(i+1),prompt:q.prompt.value+(['span','magnet'].includes(sequence[i])?'\n◇ '+JSON.stringify(q.answer.value.trim().split(sequence[i]==='span'?/\s+/:/\s*\+\s*/).sort((a,b)=>a.localeCompare(b))):''),choices:q.choices.value.split('\n').filter(Boolean)}));
+    const previewCard=panel('Ойын көрінісі');
+    const overlay=el('div','','game-preview-overlay');overlay.append(previewCard);document.body.append(overlay);
+    const closes=new Date(Date.now()+60*60*1000).toISOString();
+    const {runMission}=await import('./mission.mjs?v=1');
+    const answers={};
+    let cleanup=()=>{};
+    const close=()=>{cleanup();overlay.remove();};
+    cleanup=runMission({card:previewCard,work:{rule:'Ойын бағыты · '+sequence.join(','),closes,questions:active},
+      id:'preview',answers,el,button,rpc:async(_name,args)=>args.p_move===questions[Number(args.p_question)-1].answer.value.trim(),
+      save:async()=>0,route:async()=>close(),showError,counter:el('span')});
+  }
+  function refreshPreview(){
+    preview.replaceChildren();
+    if(mode.value!=='game'||!questions.length)return;
+    preview.append(el('h3','Оқушы көретін ойын'));
+    sequence.forEach((key,i)=>{
+      const q=questions[i];if(!q)return;
+      const tile=el('article','','game-preview-tile');
+      tile.classList.add('mission');tile.dataset.scene=String(Object.keys(missions).indexOf(key));
+      const background=el('div','','playfield');tile.append(background);
+      tile.append(el('span',(i+1)+'-деңгей'),el('strong',missions[key][0]),el('small',q.prompt.value.split('\n◇ ')[0]));
+      preview.append(tile);
+    });
+    preview.append(button('Ойынды алдын ала ойнау',previewGame));
+  }
   const generate = button('Генерациялау', () => requestDraft());
   draft.prepend(curriculum);
-  draft.append(sources,list,submit);
+  draft.append(sources,preview,editor,submit);
   const activity = el('div','','generation-state');
   activity.setAttribute('role','status'); activity.hidden = true;
   form.append(generate,activity,draft);
@@ -956,6 +988,7 @@ function assignmentForm(card, group, loadMaterials) {
     }, true),button('Сұрақты қайта генерациялау', () => requestDraft(controls), true));
     list.append(row);
     adapt();
+    refreshPreview();
   }
 
   const savedState=el('p','','draft-status');savedState.setAttribute('role','status');form.append(savedState);
@@ -979,7 +1012,10 @@ function assignmentForm(card, group, loadMaterials) {
       draftContext=cached.draftContext;syncMode();savedState.textContent='Сақталған жоба қалпына келтірілді.';
     }
   }catch{savedState.textContent='Алдыңғы жобаны оқу мүмкін болмады.';}
-  restoring=false;syncMode();updateDraftState();
+  restoring=false;syncMode();updateDraftState();refreshPreview();
+  mode.addEventListener('change',()=>{editor.open=mode.value!=='game';});
+  editor.open=mode.value!=='game';
+  form.addEventListener('input',()=>{if(mode.value==='game')refreshPreview();});
 
 }
 
