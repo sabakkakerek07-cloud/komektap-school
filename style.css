@@ -141,3 +141,5 @@ body{background:#f2f2ee;color:#181916}
 .generation-state:before{content:'◌';color:var(--lime);margin-right:10px}
 [hidden]{display:none!important}
 @media(max-width:520px){#page-title:after{inset-inline-start:79%}.metrics{gap:8px}.metrics span{font-size:.85rem}.portal-panel .portal-panel{padding:12px}.portal-result{padding:12px}}
+
+.schedule-picker{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:14px}.schedule-picker label{margin:0}.schedule-picker button{justify-self:start}.game-board{background:#e8f7bf;padding:20px;border-radius:18px}.game-map{display:flex;flex-wrap:wrap}.game-map [aria-current=step]{outline:3px solid #586825}@media(max-width:520px){.schedule-picker{grid-template-columns:repeat(2,minmax(0,1fr))}}
