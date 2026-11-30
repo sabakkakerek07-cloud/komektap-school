@@ -359,31 +359,43 @@ async function showResults(preloaded, existingCard) {
   const day = new Date(today + 'T00:00:00+05:00');
   const monday = new Date(day.getTime() - ((day.getUTCDay() + 7) % 7) * 86400000);
   const average = scores => (scores.reduce((sum, row) => sum + Number(row.score), 0) / scores.length).toFixed(1);
-  if (rows.length) card.append(el('p', 'Жалпы орташа балл · ' + average(rows) + ' / 10'));
+  const metrics = el('div', '', 'metrics');
   const week = rows.filter(row => Date.parse(row.closes) >= monday.getTime());
-  if (week.length) card.append(el('p', 'Осы аптадағы орташа балл · ' + average(week) + ' / 10'));
-  for (const [index, row] of rows.entries()) {
+  for (const [label, scores] of [['Жалпы орташа балл', rows], ['Осы апта', week]]) {
+    const tile = el('div');
+    tile.append(el('span', label), el('strong', scores.length ? average(scores) + ' / 10' : '—'));
+    metrics.append(tile);
+  }
+  card.append(metrics);
+  const filter = field(card, 'Нәтижелерді көрсету', {options:{all:'Барлық жұмыс',pending:'Растау күтілуде',confirmed:'Расталған'}});
+  filter.onchange = () => {
+    let count = 0;
+    for (const entry of card.querySelectorAll('.portal-result')) {
+      entry.hidden = filter.value !== 'all' && filter.value !== entry.dataset.state;
+      if (!entry.hidden) count++;
+    }
+    empty.hidden = Boolean(count) || !rows.length;
+  };
+  const empty = el('p','Бұл сүзгі бойынша жұмыс жоқ.');
+  empty.hidden = true;
+  card.append(empty);
+  for (const row of rows) {
     const item = el('details', '', 'portal-result');
-    item.open = index === 0;
-    item.append(el('summary', [row.student_name, row.topic,
-      row.attempted === false ? 'Орындалмады · 0 / 10' : row.score + ' / 10'].filter(Boolean).join(' · ')));
-    item.append(el('p', row.confirmed ? 'Мұғалім растады' : 'Растау күтілуде'));
+    item.dataset.state = row.confirmed ? 'confirmed' : 'pending';
+    const head = el('summary');
+    head.append(el('strong',row.topic),el('span',[row.student_name,row.attempted === false ? 'Орындалмады' : ''].filter(Boolean).join(' · ')),el('b',row.score + ' / 10'));
+    item.append(head,el('p',row.confirmed ? 'Мұғалім растады' : 'Растау күтілуде'));
     if (Array.isArray(row.feedback)) {
-      for (const [index, answer] of row.feedback.entries()) {
-        if (typeof answer.score === 'number') {
-          const status = answer.score === 10 ? 'Дұрыс' : answer.score > 0 ? 'Жартылай дұрыс' : 'Қате';
-          item.append(el('h3', (index + 1) + '-сұрақ · ' + answer.question),
-            el('p', 'Оқушы жауабы · ' + (answer.response || 'Жауап берілмеген')),
-            el('p', status + ' · ' + answer.score + ' / 10'));
-          if (answer.mistake) item.append(el('p', 'Қате кеткен жер · ' + answer.mistake));
-          if (answer.explanation) item.append(el('p', 'ЖИ түсіндірмесі · ' + answer.explanation));
-          if (answer.correction || answer.answer) item.append(el('p', 'Дұрыс жауап немесе үлгі · ' + (answer.correction || answer.answer)));
-          continue;
+      for (const [index,answer] of row.feedback.entries()) {
+        const part = el('article','','feedback-question');
+        const status = !answer.response ? 'Жауап берілмеген' : typeof answer.score === 'number' ? (answer.score === 10 ? 'Дұрыс' : answer.score > 0 ? 'Жартылай дұрыс' : 'Қате') : answer.correct ? 'Дұрыс' : 'Қате';
+        part.append(el('small',(index+1)+'-сұрақ · '+status+(typeof answer.score === 'number' ? ' · '+answer.score+' / 10' : '')),el('h3',answer.question));
+        for(const [label,value] of [['Оқушы жауабы',answer.response || '—'],['Дұрыс жауап',answer.correction || answer.answer],['Қате кеткен жер',answer.mistake],['Түсіндірме',answer.explanation]]) {
+          if(value) {const line=el('div');line.append(el('strong',label),el('p',value));part.append(line);}
         }
-        item.append(el('h3', answer.question), el('p', 'Жауап · ' + (answer.response || 'Бос')),
-          el('p', (answer.correct ? 'Дұрыс. ' : 'Қате. ') + (answer.answer ? 'Дұрыс жауап · ' + answer.answer + '. ' : '') + (answer.explanation || '')));
+        item.append(part);
       }
-    } else if (typeof row.feedback === 'string') item.append(el('p', row.feedback));
+    } else if (typeof row.feedback === 'string') item.append(el('p',row.feedback));
     if (row.can_confirm && !row.confirmed) item.append(button('Растаймын', async () => {
       await rpc('confirm', { p_id: row.homework_id, p_student: row.student });
       await route();
@@ -647,10 +659,14 @@ function assignmentForm(card, group, loadMaterials) {
     const kind = format.value;
     const selectedFormat = baseFormat(kind);
     busy = true;
+    activity.hidden = false;
+    activity.textContent = 'Материалдар оқылып жатыр…';
+    generate.textContent = 'Дайындалуда…';
     updateDraftState();
     message.textContent = 'КТЖ, оқулықтар мен интернет деректері қаралып жатыр…';
     try {
       const materials = await loadMaterials(currentTopic);
+      activity.textContent = currentTopic + (row ? ' · Сұрақ жаңартылып жатыр…' : ' · '+count.value+' сұрақ жасалып жатыр…');
       const result = await generateDraft({ classId:group.id, topic:currentTopic, format:taskKinds[kind],
         count:row ? 1 : Number(count.value), materials, replace:row?.prompt.value,
         mode:selectedFormat === 'survey' ? 'survey' : ['test','match'].includes(selectedFormat) ? 'choice' : 'text',
@@ -683,13 +699,17 @@ function assignmentForm(card, group, loadMaterials) {
       message.textContent = row ? 'Сұрақ ауыстырылды.' : 'Тапсырма дайын. Тексеріп, жариялай аласыз.';
     } finally {
       busy = false;
+      activity.hidden = true;
+      generate.textContent = 'Генерациялау';
       updateDraftState();
     }
   }
   const generate = button('Генерациялау', () => requestDraft());
   draft.prepend(curriculum);
   draft.append(sources,list,submit);
-  form.append(generate,draft);
+  const activity = el('div','','generation-state');
+  activity.setAttribute('role','status'); activity.hidden = true;
+  form.append(generate,activity,draft);
   function adapt() {
     const selected = baseFormat(format.value);
     const choiceFormat = ['test', 'match', 'survey'].includes(selected);
@@ -760,15 +780,34 @@ async function openWork(id) {
     timer = undefined;
     return save(false);
   }
-  for (const question of work.questions) {
-    const choices = question.choices?.length && Object.fromEntries([['', 'Жауапты таңдаңыз'], ...question.choices.map(c => [c, c])]);
-    const input = field(card, question.prompt, { type: 'textarea', options: choices, maxlength: 2000 });
-    input.value = answers[question.id] || '';
-    input.oninput = () => {
-      answers[question.id] = input.value;
+  const progress = el('p','','quiz-progress');
+  card.append(progress);
+  function updateProgress() {
+    progress.textContent = 'Жауап берілді · ' + work.questions.filter(q => String(answers[q.id] ?? '').trim()).length + ' / ' + work.questions.length;
+  }
+  updateProgress();
+  for (const [index, question] of work.questions.entries()) {
+    const box = el('fieldset','','quiz-question');
+    box.append(el('legend',(index+1)+'-сұрақ'),el('h3',question.prompt));
+    const record = value => {
+      answers[question.id] = value;
+      updateProgress();
       clearTimeout(timer);
-      timer = setTimeout(() => { void flush().catch(showError); }, 160);
+      timer = setTimeout(() => { void flush().catch(showError); },160);
     };
+    if(question.choices?.length) {
+      for(const choice of question.choices) {
+        const label=el('label','','quiz-option');
+        const radio=el('input');
+        radio.type='radio'; radio.name='q-'+question.id; radio.checked=answers[question.id]===choice;
+        radio.onchange=()=>record(choice);
+        label.append(radio,el('span',choice));box.append(label);
+      }
+    } else {
+      const input=field(box,'Жауабыңыз',{type:'textarea',maxlength:2000});
+      input.value=answers[question.id] || ''; input.oninput=()=>record(input.value);
+    }
+    card.append(box);
   }
   const submit = button('Тапсыру', async () => {
     clearTimeout(timer);
