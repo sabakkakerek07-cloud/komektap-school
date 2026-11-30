@@ -254,6 +254,8 @@ function signIn(mode = 'login') {
 }
 
 async function settings(recovery = false) {
+  clearInterval(resultsRefresh);
+  document.querySelector('#notice-button')?.remove();
   area.replaceChildren();
   const card = panel(recovery ? 'Жаңа құпиясөз' : 'Менің профилім');
   if (!recovery) {
@@ -524,7 +526,11 @@ async function teacher() {
     message.textContent = result.graded ? 'Бір оқушының жұмысы бағаланды. «Қатемен жұмыс» бөлімінен нәтижені қарап, растаңыз.' : result.message;
   }, true));
   const results = await rpc('report');
-  watchResults(await showResults(results), results);
+  const resultsCard = await showResults(results);
+  area.insertBefore(tabs([
+    ['Менің сыныптарым', card], ['Нәтижелер', resultsCard],
+  ]), card);
+  watchResults(resultsCard, results);
   const schedules = await Promise.all(groups.map(group => rpc('teacher_homework', { p_class: group.id })));
   noticeCenter(schedules.flat(), results, 'teacher');
 }
@@ -725,6 +731,7 @@ function assignmentForm(card, group, loadMaterials) {
 
 async function openWork(id) {
   clearInterval(resultsRefresh);
+  document.querySelector('#notice-button')?.remove();
   const work = await rpc('open', { p_id: id });
   if (!work) return route();
   workCleanup();
