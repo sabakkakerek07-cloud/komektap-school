@@ -44,6 +44,72 @@ function el(tag, text = '', className = '') {
   return node;
 }
 
+
+const monthNames=['қаңтар','ақпан','наурыз','сәуір','мамыр','маусым','шілде','тамыз','қыркүйек','қазан','қараша','желтоқсан'];
+const iconPaths={
+ plus:'M12 5v14M5 12h14',search:'M21 21l-5-5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0',
+ calendar:'M4 5h16v16H4zM8 3v4m8-4v4M4 10h16',
+ spark:'M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z',
+ save:'M5 3h12l4 4v14H3V3zM7 3v6h10V3M7 21v-8h10v8',
+ edit:'M14 5l5 5M4 20l4-1L21 6l-4-4L4 15z',
+ arrow:'M5 12h14m-6-6 6 6-6 6',back:'M19 12H5m6-6-6 6 6 6',
+ user:'M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21v-2a8 8 0 0 1 16 0v2',
+ trash:'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
+ bell:'M5 17h14l-2-4V8a5 5 0 0 0-10 0v5zM10 21h4',
+ check:'M4 12l5 5L20 6',book:'M12 5v16M12 5C8 2 4 3 2 4v16c4-2 7-1 10 1 3-2 6-3 10-1V4c-4-2-7-1-10 1',
+ lock:'M5 10h14v11H5zM8 10V6a4 4 0 0 1 8 0v4',
+ lab:'M9 3h6m-5 0v7L4 20h16l-6-10V3M7 15h10',
+ bridge:'M3 20V8m18 12V8M3 13c5-10 13-10 18 0M3 17h18M8 9v8m8-8v8'
+};
+function icon(name){
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ for(const [k,v] of Object.entries({viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':'1.8','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true',class:'ui-icon'}))svg.setAttribute(k,v);
+ const p=document.createElementNS(svg.namespaceURI,'path');p.setAttribute('d',iconPaths[name]||iconPaths.arrow);svg.append(p);return svg;
+}
+function buttonIcon(label){
+ return /іздеу/.test(label)?'search':/Жою|тастау/.test(label)?'trash':/өзгер|өңдеу|Өңдеу/.test(label)?'edit':/оралу|Алдыңғы/.test(label)?'back':/Генера|генера/.test(label)?'spark':/Сақтау|сақтау/.test(label)?'save':/қосу|ашу/.test(label)?'plus':/Профиль|Оқушы|Ата-ана/.test(label)?'user':/күн|Күн|Бүгін|Ертең|Уақыт/.test(label)?'calendar':/Хабар/.test(label)?'bell':'arrow';
+}
+function calendarInput(parent,label,initial=''){
+ const section=el('fieldset','','date-control');section.append(el('legend',label));parent.append(section);
+ const row=el('div','','date-control-row'),popover=el('div','','calendar-popover');popover.hidden=true;
+ const day=field(row,'Күн',{type:'text'});day.readOnly=true;day.placeholder='Күнтізбеден таңдаңыз';
+ const clock=field(row,'Уақыт',{type:'time'});clock.step=60;
+ let selected='',month=new Date(Date.now()+5*3600000);month=new Date(Date.UTC(month.getUTCFullYear(),month.getUTCMonth(),1));
+ function choose(iso){selected=iso;day.value=Number(iso.slice(8))+' '+monthNames[Number(iso.slice(5,7))-1];day.setCustomValidity('');popover.hidden=true;day.dispatchEvent(new Event('input',{bubbles:true}));}
+ function render(){
+  popover.replaceChildren();
+  const header=el('div','','calendar-header');
+  header.append(button('‹',()=>{month.setUTCMonth(month.getUTCMonth()-1);render()},true),el('strong',monthNames[month.getUTCMonth()]+' '+month.getUTCFullYear()),button('›',()=>{month.setUTCMonth(month.getUTCMonth()+1);render()},true));popover.append(header);
+  const grid=el('div','','calendar-grid');for(const d of ['Дс','Сс','Ср','Бс','Жм','Сб','Жс'])grid.append(el('span',d,'weekday'));
+  for(let n=0;n<(month.getUTCDay()+6)%7;n++)grid.append(el('span'));
+  const days=new Date(Date.UTC(month.getUTCFullYear(),month.getUTCMonth()+1,0)).getUTCDate();
+  for(let n=1;n<=days;n++){const iso=new Date(Date.UTC(month.getUTCFullYear(),month.getUTCMonth(),n)).toISOString().slice(0,10);const b=button(String(n),()=>choose(iso),true);b.setAttribute('aria-pressed',String(iso===selected));b.setAttribute('aria-label',iso);grid.append(b);}
+  popover.append(grid);
+ }
+ day.onclick=()=>{popover.hidden=!popover.hidden;render();};
+ day.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();day.click();}};
+ const shortcuts=el('div','','date-shortcuts');
+ for(const [offset,text] of ['Бүгін','Ертең'].entries())shortcuts.append(button(text,()=>{choose(new Date(Date.now()+5*3600000+offset*86400000).toISOString().slice(0,10));clock.focus();},true));
+ section.append(row,shortcuts,popover);
+ const api={day,clock,section,get value(){return selected&&clock.value?selected+'T'+clock.value:''},set value(v){if(!v)return;const [d,t]=v.split('T');choose(d);clock.value=t.slice(0,5);month=new Date(d.slice(0,7)+'-01T00:00:00Z');},valid(){if(!selected){day.setCustomValidity('Күнді таңдаңыз.');day.reportValidity();return false;}return clock.reportValidity();}};
+ if(initial)api.value=initial;
+ return api;
+}
+function schoolSelection(parent,school,role,initial=''){
+ const wrap=el('div','','school-selection');parent.append(wrap);
+ const grade=field(wrap,'Сыныбыңыз',{options:{'':'Сыныпты таңдаңыз',...Object.fromEntries(Array.from({length:11},(_,i)=>[i+1,(i+1)+'-сынып']))}});
+ const teacher=field(wrap,'Мұғаліміңіз',{options:{'':'Алдымен мектепті енгізіңіз'}});
+ const note=el('p','Мұғалімді таңдау сыныпқа автоматты түрде қоспайды. Мұғалім тіркелген поштаңызды қосады.','field-hint');wrap.append(note);
+ let generation=0;
+ async function refresh(){const token=++generation;teacher.replaceChildren(new Option('Ізделуде…',''));try{const rows=await rpc('teacher_directory',{p_school:school.value});if(token!==generation)return;teacher.replaceChildren(new Option('Мұғалімді таңдаңыз',''));for(const row of rows)teacher.add(new Option(row.name,row.name));if(!rows.length)teacher.add(new Option('Мұғалім әлі тіркелмеген','pending'));const previous=initial.split(' · ').slice(1).join(' · ');if(rows.some(r=>r.name===previous))teacher.value=previous;}catch(e){showError(e);teacher.replaceChildren(new Option('Тізімді қайта жүктеңіз',''));}}
+ school.addEventListener('change',refresh);
+ const free=field(parent,'Қосымша мәлімет');
+ function update(){const student=role()==='student';wrap.hidden=!student;grade.required=teacher.required=student;free.parentElement.hidden=student;free.required=!student;free.parentElement.firstChild.textContent=role()==='guardian'?'Балаңыздың толық аты-жөні':'Сабақ беретін сыныптар';}
+ free.value=initial;const match=initial.match(/^(\d+)-сынып/);if(match)grade.value=match[1];
+ update();if(school.value)refresh();
+ return {get value(){return role()==='student'?grade.value+'-сынып · '+(teacher.value==='pending'?'Мұғалім кейін қосады':teacher.value):free.value},update,refresh};
+}
+
 function panel(heading, target = area) {
   const section = el('section', '', 'card portal-panel');
   section.append(el('h2', heading));
@@ -59,6 +125,7 @@ function showError(error) {
 function button(label, handler, secondary = false) {
   const control = el('button', label, secondary ? 'secondary' : '');
   control.type = 'button';
+  if (label && !/^[0-9✓‹›]/.test(label)) control.prepend(icon(buttonIcon(label)));
   control.onclick = async () => {
     control.disabled = true;
     message.textContent = '';
@@ -104,6 +171,7 @@ function formIn(parent, label, handler) {
   const form = el('form');
   const submit = el('button', label);
   submit.type = 'submit';
+  submit.prepend(icon('check'));
   form.onsubmit = async event => {
     event.preventDefault();
     submit.disabled = true;
@@ -127,6 +195,7 @@ function reveal(parent, label, heading = label) {
 }
 
 function tabs(items) {
+  const tabKey='komektap-tab:'+session?.user.id+':'+(sessionStorage.getItem('komektap-class:'+session?.user.id)||'home')+':'+items.map(i=>i[0]).join('|');
   const bar = el('nav', '', 'portal-tabs');
   const sections = items.map(([label, card]) => {
     const tab = button(label, () => activate(card), true);
@@ -135,6 +204,7 @@ function tabs(items) {
     return { tab, card };
   });
   function activate(selected) {
+    sessionStorage.setItem(tabKey,String(sections.findIndex(s=>s.card===selected)));
     for (const { tab, card } of sections) {
       const active = card === selected;
       tab.classList.toggle('active', active);
@@ -142,7 +212,7 @@ function tabs(items) {
       card.hidden = !active;
     }
   }
-  if (sections.length) activate(sections[0].card);
+  if (sections.length) activate(sections[Number(sessionStorage.getItem(tabKey))]?.card||sections[0].card);
   return bar;
 }
 
@@ -301,9 +371,7 @@ async function settings(recovery = false) {
       const phone = field(edit.form, 'Телефон', { type: 'tel' }); phone.value = profile.phone;
       const region = field(edit.form, 'Облыс немесе қала'); region.value = profile.region;
       const school = field(edit.form, 'Мектеп'); school.value = profile.school;
-      const details = field(edit.form, profile.role === 'teacher' ? 'Сабақ беретін сыныптар' :
-        profile.role === 'guardian' ? 'Баланың толық аты-жөні' : 'Сыныбы және мұғалім', { maxlength: 240 });
-      details.value = profile.details;
+      const details = schoolSelection(edit.form,school,()=>profile.role,profile.details);
       edit.form.append(edit.submit);
       card.append(el('p', 'Сыныпқа мүшелік мұғалім тіркеген пошта арқылы анықталады.'));
     }
@@ -344,14 +412,8 @@ function profileForm() {
   const phone = field(form, 'Телефон нөмірі', { type: 'tel', autocomplete: 'tel' });
   const region = field(form, 'Облыс немесе қала');
   const school = field(form, 'Мектеп');
-  const details = field(form, 'Сабақ беретін сыныптар');
-  function update() {
-    details.parentElement.firstChild.textContent = {
-      teacher: 'Сабақ беретін сыныптар', student: 'Сыныбыңыз және мұғалімнің аты-жөні', guardian: 'Балаңыздың толық аты-жөні',
-    }[role.value];
-  }
-  role.onchange = update;
-  update();
+  const details = schoolSelection(form,school,()=>role.value);
+  role.onchange=()=>details.update();
   form.append(submit);
 }
 
@@ -372,9 +434,29 @@ function showCalendar(card, rows, student, onArchive) {
       item.append(el('p', 'Жауап бергені: ' + row.answered_count + ' / ' + row.student_count +
         ' · Бағаланғаны: ' + row.graded_count + ' / ' + row.student_count));
     }
-    if (onArchive && row.id) item.append(button('Жою', () => onArchive(row), true));
+    if (onArchive && row.id) item.append(button('Өңдеу / уақытын өзгерту',()=>editSchedule(row),true),button('Жою', () => onArchive(row), true));
     card.append(item);
   }
+}
+
+
+async function editSchedule(row){
+ const dialog=el('dialog','','schedule-dialog');document.body.append(dialog);
+ const closed=Date.parse(row.closes)<=Date.now();
+ dialog.append(el('h2',closed?'Тапсырманы қайта беру':'Тапсырманы өңдеу'));
+ dialog.append(el('p',closed?'Мерзімі өткен жұмыстың жауаптары ашылған. Бұрынғы баға сақталады; жаңа уақытпен бөлек көшірме жасалады.':'Орындалып жатқан жұмыстың аяқталуын ұзартуға болады.','field-hint'));
+ const local=value=>new Date(Date.parse(value)+5*3600000).toISOString().slice(0,16);
+ const {form,submit}=formIn(dialog,closed?'Көшірмені жариялау':'Сақтау',async()=>{
+  if(!opens.valid()||!closes.valid())return;
+  const result=await rpc('reschedule',{p_id:row.id,p_topic:topic.value,p_opens:new Date(opens.value+'+05:00').toISOString(),p_closes:new Date(closes.value+'+05:00').toISOString()});
+  dialog.close();dialog.remove();await route();message.textContent=result.copied?'Тапсырма жаңа уақытпен қайта берілді. Бұрынғы нәтижелер сақталды.':'Тапсырманың уақыты жаңартылды.';
+ });
+ const topic=field(form,'Тақырып');topic.value=row.topic;
+ const opens=calendarInput(form,'Ашылуы',closed?'':local(row.opens));
+ const closes=calendarInput(form,'Аяқталуы',closed?'':local(row.closes));
+ if(!closed&&Date.parse(row.opens)<=Date.now())for(const c of opens.section.querySelectorAll('input,button'))c.disabled=true;
+ form.append(submit,button('Бас тарту',()=>{dialog.close();dialog.remove()},true));
+ dialog.addEventListener('cancel',()=>dialog.remove());dialog.showModal();
 }
 
 async function showResults(preloaded, existingCard) {
@@ -507,6 +589,8 @@ function noticeCenter(schedule, results, role) {
 
 async function teacher() {
   const groups = await rpc('classes');
+  const previous=groups.find(g=>g.id===sessionStorage.getItem('komektap-class:'+session.user.id));
+  if(previous)return classroom(previous);
   const card = panel('Сыныптар');
   card.append(el('p', 'Сыныпты таңдаңыз. Қосымша әрекеттер қажет болғанда ғана ашылады.'));
   const classList = el('div', '', 'portal-class-list');
@@ -575,11 +659,12 @@ async function teacher() {
 }
 
 async function classroom(group) {
+  sessionStorage.setItem('komektap-class:'+session.user.id,group.id);
   clearInterval(resultsRefresh);
   const [roster, materials, assignments] = await Promise.all([
     rpc('roster', { p_class: group.id }), rpc('materials', { p_class: group.id }), rpc('teacher_homework', { p_class: group.id }),
   ]);
-  area.replaceChildren(button('Сыныптарға оралу', route, true));
+  area.replaceChildren(button('Сыныптарға оралу', ()=>{sessionStorage.removeItem('komektap-class:'+session.user.id);return route();}, true));
   const card = panel(group.name + ' · ' + group.grade + '-сынып');
   const rosterCard = panel('Оқушылар', card);
   if (!roster.length) rosterCard.append(el('p', 'Оқушы тізімі бос.'));
@@ -587,12 +672,12 @@ async function classroom(group) {
   let selectedEmail='';
   const add=formIn(reveal(rosterCard,'+ Оқушы қосу'),'Сыныпқа қосу',async()=>{
     if(selectedEmail!==email.value.trim().toLowerCase()) throw new Error('Алдымен іздеу нәтижесінен оқушыны таңдаңыз.');
-    await rpc('link_student',{p_class:group.id,p_email:selectedEmail,p_first:first.value,p_last:last.value,p_parent:parent.value});
+    await rpc('add_registered',{p_class:group.id,p_email:selectedEmail,p_parent:parent.value});
     await classroom(group); message.textContent='Оқушы сыныпқа қосылды.';
   });
   const email=field(add.form,'Оқушының тіркелген поштасы',{type:'email'});
   const found=el('div');found.setAttribute('aria-live','polite');
-  const reset=()=>{selectedEmail='';found.replaceChildren();};email.oninput=reset;
+  const reset=()=>{selectedEmail='';found.replaceChildren();found.className='';};email.oninput=reset;
   function gmail(input){return button('@gmail.com',()=>{input.value=input.value.trim().split('@')[0]+'@gmail.com';input.dispatchEvent(new Event('input'));input.focus();},true);}
   add.form.append(gmail(email),button('Оқушыны іздеу',async()=>{
     reset();if(!email.reportValidity())return;
@@ -602,11 +687,9 @@ async function classroom(group) {
     if(!rows.length){found.textContent='Осы поштада расталған оқушы аккаунты табылмады.';return;}
     const row=rows[0];
     found.append(button(row.full_name+' · '+row.email,()=>{
-      selectedEmail=query;found.textContent='Таңдалды · '+row.full_name;
+      selectedEmail=query;found.replaceChildren(icon('check'),el('strong',row.full_name),el('p',row.email));found.className='selected-student';
     },true));
   },true),found);
-  const first=field(add.form,'Аты'),last=field(add.form,'Тегі');
-  for(const input of [first,last]) {input.maxLength=59;input.oninput=()=>input.setCustomValidity(/^[\p{L}][\p{L}\p{M} ’'-]*$/u.test(input.value)?'':'Аты мен тегін әріптермен жазыңыз.');}
   const parent=field(add.form,'Ата-ананың поштасы',{type:'email'});add.form.append(gmail(parent),add.submit);
   const parents = panel('Ата-аналар', card);
   parents.append(el('p', 'Ата-ана осы тізімдегі Google поштасымен кіріп, «Ата-ана» рөлін таңдайды. Баланың аты-жөнін тізімдегідей жазғаннан кейін өтінімді осы жерден растайсыз.'));
@@ -658,12 +741,25 @@ async function classroom(group) {
   noticeCenter(assignments, results, 'teacher');
 }
 
+
+function choiceEditor(parent){
+ const wrap=el('div','','choice-editor');wrap.append(el('strong','Жауап нұсқалары'));
+ const list=el('div');wrap.append(list);parent.append(wrap);
+ let locked=false,required=true;
+ const add=button('Нұсқа қосу',()=>{if(list.children.length<10)row('');},true);wrap.append(add);
+ function row(value){const label=el('label','','choice-line');label.append(el('b',String.fromCharCode(65+list.children.length)));const input=el('input');input.value=value;input.required=required;input.maxLength=300;input.readOnly=locked;label.append(input);list.append(label);}
+ return {parentElement:wrap,get value(){return [...list.querySelectorAll('input')].map(c=>c.value).join('\n')},set value(v){list.replaceChildren();v.split('\n').filter(Boolean).forEach(row);},set readOnly(v){locked=v;for(const c of list.querySelectorAll('input'))c.readOnly=v;add.hidden=v;},set required(v){required=v;for(const c of list.querySelectorAll('input'))c.required=v;}};
+}
+
 function assignmentForm(card, group, loadMaterials) {
   card.append(el('p', 'Ашылу және жабылу уақыты Қазақстан уақытымен (UTC+5) көрсетіледі.'));
   const questions = [];
   let busy = false;
   let draftContext;
+  const draftKey='komektap-draft-v2:'+session.user.id+':'+group.id;
+  let restoring=true;
   const { form, submit } = formIn(card, 'Тапсырманы жариялау', async () => {
+    if(!opens.valid()||!closes.valid())return;
     if(closes.value<=opens.value)throw new Error('Жабылу уақыты ашылудан кейін болуы керек.');
     if (busy || draftContext !== context() || !questions.length) throw new Error('Алдымен тапсырманы генерациялаңыз.');
     const selectedFormat = baseFormat(format.value);
@@ -673,43 +769,44 @@ function assignmentForm(card, group, loadMaterials) {
         prompt: q.prompt.value, answer: selectedFormat === 'survey' ? 'Қатысу' : q.answer.value,
         explanation: q.explanation.value, choices: q.choices.value.split('\n').map(item => item.trim()).filter(Boolean),
       })) });
+    localStorage.removeItem(draftKey);
     await classroom(group);
     message.textContent = 'Тапсырма жарияланды.';
   });
-  const format = field(form, 'Тапсырма түрі', { options: {'':'Таңдаңыз',...taskKinds,...Object.fromEntries(Object.entries(games).map(([k,v])=>[k,'Ойын · '+v[0]]))} });
-  const gameGallery=el('div','','game-gallery');
-  gameGallery.append(el('h3','Ойын арқылы үйрену'));
+
+  const mode=field(form,'1. Орындау тәсілі',{options:{'':'Таңдаңыз',standard:'Кәдімгі тапсырма',game:'Ойын арқылы'}});
+  const format = field(form,'Тапсырма форматы',{options:{'':'Форматты таңдаңыз',...taskKinds,...Object.fromEntries(Object.entries(games).map(([k,v])=>[k,v[0]]))}});
+  for(const option of format.options)if(games[option.value])option.hidden=true;
+  const gameGallery=el('div','','game-gallery');gameGallery.hidden=true;
+  gameGallery.append(el('h3','Ойын үлгісін таңдаңыз'),el('p','Әр ойынның өз форматы бар. Бөлек «Тест» таңдаудың қажеті жоқ.','field-hint'));
+  const examples={detective:'«Біз мектепке келді.» → Қате сөзді түзетіңіз.',bridge:'«Оқушы … оқыды.» → Бос орынды толықтырыңыз.',vault:'«Кім? Не?» сұрақтарына жауап береді → Қай сөз табы?',trail:'Оқиғаның келесі сөйлеміне лайық сөзді таңдаңыз.',lab:'«Бала + лар» → Жаңа сөз тұлғасын табыңыз.',duel:'Екі тілдік пікірдің қайсысы дұрыс? Дәлелін таңдаңыз.'};
+  const symbols={detective:'search',bridge:'bridge',vault:'lock',trail:'book',lab:'lab',duel:'check'};
   for(const [key,game] of Object.entries(games)){
-    const choice=button(game[0]+' — '+game[1],()=>{
-      format.value=key;format.dispatchEvent(new Event('input'));
-      for(const item of gameGallery.querySelectorAll('button'))item.setAttribute('aria-pressed',String(item===choice));
-    },true);
-    choice.setAttribute('aria-pressed','false');gameGallery.append(choice);
+    const choice=button('',()=>{format.value=key;format.dispatchEvent(new Event('input',{bubbles:true}));syncMode(false);},true);
+    choice.className='secondary game-choice';choice.dataset.game=key;
+    choice.append(icon(symbols[key]),el('strong',game[0]),el('span',game[1],'field-hint'),el('small',examples[key],'game-example'));
+    gameGallery.append(choice);
   }
+  function syncMode(reset=false){
+    const gaming=mode.value==='game';
+    gameGallery.hidden=!gaming;format.parentElement.hidden=gaming;
+    if(reset)format.value='';
+    for(const item of gameGallery.querySelectorAll('[data-game]'))item.setAttribute('aria-pressed',String(item.dataset.game===format.value));
+  }
+  mode.addEventListener('change',()=>{syncMode(true);updateDraftState();});
   form.append(gameGallery);
-  const topic = field(form, 'Тақырып');
-  const difficulty=field(form,'Қиындығы',{options:{'':'Таңдаңыз',easy:'Оңай',medium:'Орташа',hard:'Қиын'}});
-  const today=new Date(Date.now()+5*3600000);
-  const months={'':'Айды таңдаңыз'};
-  for(let i=0;i<13;i++){
-    const date=new Date(Date.UTC(today.getUTCFullYear(),today.getUTCMonth()+i,1));
-    months[date.toISOString().slice(0,7)]=date.toLocaleDateString('kk-KZ',{month:'long',timeZone:'UTC',...(date.getUTCFullYear()!==today.getUTCFullYear()?{year:'numeric'}:{})});
-  }
-  function dateTime(label){
-    const section=el('fieldset','','schedule-picker');section.append(el('legend',label+' уақыты'));form.append(section);
-    const month=field(section,'Ай',{options:months}),day=field(section,'Күн',{options:{'':'Күн'}}),clock=field(section,'Сағат',{type:'time'});
-    const refresh=()=>{
-      day.replaceChildren(new Option('Күн',''));
-      if(!month.value)return;
-      const [year,m]=month.value.split('-').map(Number);
-      const days=new Date(Date.UTC(year,m,0)).getUTCDate();
-      for(let n=1;n<=days;n++){const iso=month.value+'-'+String(n).padStart(2,'0');if(iso>=today.toISOString().slice(0,10))day.add(new Option(n,iso));}
-    };
-    month.onchange=refresh;
-    for(const [n,text] of ['Бүгін','Ертең'].entries())section.append(button(text,()=>{const iso=new Date(+today+n*86400000).toISOString().slice(0,10);month.value=iso.slice(0,7);refresh();day.value=iso;clock.focus();},true));
-    return {get value(){return day.value+'T'+clock.value},day,clock};
-  }
-  const opens=dateTime('Ашылу'),closes=dateTime('Жабылу');
+  form.append(el('h3','2. Тақырып пен деңгей'));
+  const topic=field(form,'Тақырып');
+  const difficulty=field(form,'Қиындығы',{options:{'':'Деңгейді таңдаңыз',easy:'Оңай',medium:'Орташа',hard:'Қиын'}});
+  form.append(el('h3','3. Орындау уақыты'));
+  const opens=calendarInput(form,'Ашылуы'),closes=calendarInput(form,'Аяқталуы');
+  const durations=el('div','','duration-options');durations.append(el('span','Ұзақтығы:'));
+  for(const minutes of [15,30,45,60])durations.append(button(minutes+' минут',()=>{
+    if(!opens.valid())return;
+    const date=new Date(new Date(opens.value+'+05:00').getTime()+minutes*60000+5*3600000);
+    closes.value=date.toISOString().slice(0,16);form.dispatchEvent(new Event('input',{bubbles:true}));
+  },true));
+  form.append(durations);
   const count = field(form, 'Сұрақ саны', { type: 'number' });
   Object.assign(count, { min: '1', max: '30', step: '1', value: '' });
   const draft = el('div');
@@ -717,7 +814,7 @@ function assignmentForm(card, group, loadMaterials) {
   const rule = field(draft, 'Ереже және анықтама', { type: 'textarea', maxlength: 10000 });
   const sources = el('div');
   const list = el('div');
-  const context = () => JSON.stringify([topic.value.trim(), format.value, Number(count.value),difficulty.value]);
+  const context = () => JSON.stringify([mode.value,topic.value.trim(), format.value, Number(count.value),difficulty.value]);
   function updateDraftState() {
     const current = draftContext === context();
     draft.hidden = !current;
@@ -726,7 +823,8 @@ function assignmentForm(card, group, loadMaterials) {
   }
   async function requestDraft(row) {
     if(busy)return;
-    for(const control of [format,topic,difficulty,opens.day,opens.clock,closes.day,closes.clock,count]) if(!control.reportValidity())return;
+    for(const control of [mode,topic,difficulty,count]) if(!control.reportValidity())return;
+    if(!format.value)throw new Error('Тапсырма форматын немесе ойын үлгісін таңдаңыз.');
     if(closes.value<=opens.value)throw new Error('Жабылу уақыты ашылудан кейін болуы керек.');
     const expected = context();
     const currentTopic = topic.value.trim();
@@ -776,6 +874,7 @@ function assignmentForm(card, group, loadMaterials) {
       activity.hidden = true;
       generate.textContent = 'Генерациялау';
       updateDraftState();
+      persistDraft();
     }
   }
   const generate = button('Генерациялау', () => requestDraft());
@@ -806,7 +905,7 @@ function assignmentForm(card, group, loadMaterials) {
     row.append(el('legend', 'Сұрақ ' + (questions.length + 1)));
     const controls = {
       prompt: field(row, 'Сұрақ немесе тапсырма', { type: 'textarea', maxlength: 2000 }),
-      choices: field(row, 'Жауап нұсқалары (әр жолға бір нұсқа)', { type: 'textarea', maxlength: 3010 }),
+      choices: choiceEditor(row),
       answer: field(row, 'Дұрыс жауап', { maxlength: 2000 }),
       explanation: field(row, 'Түсіндірме немесе бағалау өлшемдері', { type: 'textarea', maxlength: 2000 }),
     };
@@ -819,8 +918,28 @@ function assignmentForm(card, group, loadMaterials) {
     list.append(row);
     adapt();
   }
-  for (const input of [format,topic,count,difficulty]) input.addEventListener('input',updateDraftState);
-  updateDraftState();
+
+  const savedState=el('p','','draft-status');savedState.setAttribute('role','status');form.append(savedState);
+  function persistDraft(){
+    if(restoring)return;
+    try{
+      localStorage.setItem(draftKey,JSON.stringify({mode:mode.value,format:format.value,topic:topic.value,difficulty:difficulty.value,opens:opens.value,closes:closes.value,count:count.value,rule:rule.value,draftContext,questions:questions.map(q=>Object.fromEntries(Object.entries(q).map(([k,c])=>[k,c.value])))}));
+      savedState.textContent='Сақталды · осы браузерде';
+    }catch{savedState.textContent='Құрылғыға сақтау мүмкін болмады. Бетті жаппаңыз.';}
+  }
+  for (const input of [format,topic,count,difficulty,mode]) input.addEventListener('input',updateDraftState);
+  form.addEventListener('input',persistDraft);form.addEventListener('change',persistDraft);
+  try{
+    const cached=JSON.parse(localStorage.getItem(draftKey)||'null');
+    if(cached){
+      for(const [key,input] of Object.entries({mode,format,topic,difficulty,count,rule}))input.value=cached[key]||'';
+      opens.value=cached.opens;closes.value=cached.closes;
+      for(const q of cached.questions||[])addQuestion({...q,choices:q.choices.split('\n')});
+      draftContext=cached.draftContext;syncMode();savedState.textContent='Сақталған жоба қалпына келтірілді.';
+    }
+  }catch{savedState.textContent='Алдыңғы жобаны оқу мүмкін болмады.';}
+  restoring=false;syncMode();updateDraftState();
+
 }
 
 async function openWork(id) {
