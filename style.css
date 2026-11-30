@@ -145,3 +145,70 @@ body{background:#f2f2ee;color:#181916}
 .schedule-picker{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:14px}.schedule-picker label{margin:0}.schedule-picker button{justify-self:start}.game-board{background:#e8f7bf;padding:20px;border-radius:18px}.game-map{display:flex;flex-wrap:wrap}.game-map [aria-current=step]{outline:3px solid #586825}@media(max-width:520px){.schedule-picker{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 .game-gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:18px 0}.game-gallery h3{grid-column:1/-1;margin:0}.game-gallery button{text-align:left;white-space:normal;line-height:1.5;padding:18px;border:1px solid #d7dbd0;border-radius:18px}.game-gallery button[aria-pressed=true]{background:#d6ff58;color:#161b12;border-color:#161b12}@media(max-width:600px){.game-gallery{grid-template-columns:1fr}}
+
+/* Clear hierarchy and familiar native-style controls */
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;background:#f5f5f7;color:#1d1d1f}
+.portal-panel{background:white;border:1px solid #e5e5ea;box-shadow:0 3px 18px #00000004;border-radius:22px;padding:28px}
+.portal-panel h2{font-size:25px;letter-spacing:-.6px;color:#1d1d1f;margin:0 0 20px}
+.portal-panel h3{font-size:19px;letter-spacing:-.25px;margin:28px 0 14px;color:#1d1d1f}
+.portal-panel p,.field-hint{color:#65656d;font-size:14px;line-height:1.6}
+label{font-size:14px;font-weight:600;color:#38383e}
+input,select,textarea{font:400 16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;border:1px solid #d6d6dc;border-radius:12px;background:#fff;color:#1d1d1f;min-height:46px}
+input:focus,textarea:focus,select:focus{outline:3px solid #007aff28;border-color:#007aff}
+button{font:600 14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;min-height:44px;border-radius:12px;padding:11px 17px;background:#0071e3;color:white;border:1px solid transparent;box-shadow:none}
+button.secondary{background:#f2f2f7;color:#34343b;border:1px solid #e5e5ea}
+button:hover{filter:brightness(.97)}button:active{transform:scale(.98)}
+.ui-icon{width:19px;height:19px;vertical-align:-4px;margin-right:8px;flex-shrink:0}
+button:disabled{opacity:.48;cursor:not-allowed}.portal-tabs{background:#eaeaf0;border:0;border-radius:14px;padding:5px;gap:3px}
+.portal-tabs button{background:transparent;border:0;color:#62626b;box-shadow:none}
+.portal-tabs button.active{background:white;color:#1d1d1f;box-shadow:0 2px 6px #0000000d}
+.portal-drawer{background:#fafafa;border-color:#e5e5ea}.portal-drawer summary{font-size:15px;font-weight:600}
+.game-gallery{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.game-gallery h3,.game-gallery>p{grid-column:1/-1;margin:0}
+.game-gallery .game-choice{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:9px;background:#fafafa;border:1px solid #e5e5ea;padding:20px;border-radius:16px;min-height:205px;color:#1d1d1f}
+.game-choice .ui-icon{width:28px;height:28px;color:#0071e3;margin:0 0 3px}
+.game-choice strong{font-size:17px}.game-choice .field-hint{font-size:13px;font-weight:400}
+.game-choice .game-example{font-size:12px;font-weight:400;padding-top:10px;border-top:1px solid #dedee5;color:#72727b}
+.game-gallery .game-choice[aria-pressed=true]{background:#edf5ff;border:2px solid #0071e3;padding:19px}
+.date-control{position:relative;max-width:670px;border:0;background:#f7f7fa;border-radius:16px;padding:18px;margin:14px 0}
+.date-control legend{font-weight:600;font-size:14px;padding:0 4px}
+.date-control-row{display:grid;grid-template-columns:1fr 150px;gap:14px}
+.date-control-row label{margin:0}.date-control-row input{width:100%}.date-control-row input[readonly]{cursor:pointer;background:white}
+.date-shortcuts,.duration-options{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+.date-shortcuts button,.duration-options button{font-size:13px;min-height:36px;padding:7px 12px}
+.calendar-popover{margin-top:12px;background:white;padding:14px;border:1px solid #e5e5ea;border-radius:16px;max-width:360px}
+.calendar-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.calendar-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center}
+.calendar-grid button{padding:4px;min-width:0;min-height:40px;background:white;border:0}
+.calendar-grid button[aria-pressed=true]{background:#0071e3;color:white}
+.weekday{font-size:12px;color:#86868b;padding:6px}
+.choice-editor{margin:18px 0}.choice-line{display:flex;align-items:center;gap:12px;margin:10px 0}.choice-line b{display:grid;place-items:center;border-radius:50%;background:#eef4ff;color:#0066cc;width:32px;height:32px;flex-shrink:0;font-size:13px}
+.choice-line input{flex:1;min-width:0}.choice-line input[readonly]{border-color:transparent;background:#f5f5f7}
+.selected-student{padding:18px;background:#eef8f2;border:1px solid #bdddc9;border-radius:14px;margin:14px 0}.selected-student p{margin:6px 0 0}
+.draft-status{font-size:12px!important;color:#357351!important}
+.schedule-dialog{border:0;border-radius:22px;padding:28px;width:min(720px,calc(100vw - 32px));max-height:90vh;overflow:auto;box-shadow:0 20px 80px #0003}
+.schedule-dialog::backdrop{background:#0005;backdrop-filter:blur(4px)}
+.generation-state{background:#eaf3ff;color:#005ab5;border:1px solid #bbd8ff;padding:22px;border-radius:16px;font-size:17px}
+#message:not(:empty){background:#fff5dc;color:#634c14;border:1px solid #f0d8a0;border-radius:12px;padding:16px;margin:16px 0}
+[hidden]{display:none!important}
+@media(max-width:720px){.game-gallery{grid-template-columns:1fr 1fr}.portal-panel{padding:20px}.date-control-row{grid-template-columns:1fr 120px}}
+@media(max-width:440px){.game-gallery{grid-template-columns:1fr}.date-control-row{grid-template-columns:1fr}.game-gallery .game-choice{min-height:auto}}
+
+:root{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;--green:#0071e3;--line:#e5e5ea;--muted:#73737c;background:#f5f5f7;color:#1d1d1f}
+.portal-header{background:#fff;border:1px solid #e5e5ea;box-shadow:0 2px 12px #00000005}
+.portal-header .brand{color:#1d1d1f;letter-spacing:-.7px}
+.portal-header .mark{background:#0071e3;color:#fff;border-radius:12px}
+.portal-header button.secondary{background:#f2f2f7;color:#34343b;border-color:#e5e5ea}
+#page-title{background:none;color:#1d1d1f;font-size:32px;letter-spacing:-1px;padding:0;margin:32px 0 20px;border-radius:0}
+#page-title:after{display:none}
+.portal-panel button:not(.secondary){background:#0071e3;color:white}
+.portal-panel .game-choice.secondary{background:#fafafa;color:#1d1d1f}
+.portal-panel .game-choice.secondary[aria-pressed=true]{background:#edf5ff;color:#1d1d1f}
+.portal-tabs button.active{background:white;color:#1d1d1f}
+.portal-task button.secondary{color:#34343b;border-color:#e5e5ea;background:#f2f2f7}
+.portal-task button.secondary:last-child{color:#b32f2f}
+.portal-class-item:nth-child(n){background:#f4f7fb;border:1px solid #e5e5ea}
+.game-gallery .game-choice{margin:0}
+.calendar-grid button,.calendar-header button{margin:0}
+.portal-panel .calendar-grid button[aria-pressed=true]{background:#0071e3;color:white}
+.generation-state{border-left:4px solid #0071e3}.generation-state:before{color:#0071e3}
