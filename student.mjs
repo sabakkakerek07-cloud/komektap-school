@@ -76,10 +76,28 @@ function field(parent, caption, { type = 'text', options, required = true, maxle
   if (control.tagName === 'INPUT') control.type = type;
   if (!options) control.maxLength = maxlength;
   if (autocomplete) control.autocomplete = autocomplete;
+  if (type === 'number') { control.step = '1'; control.inputMode = 'numeric'; }
+  if (type === 'tel') { control.pattern = '[+0-9() -]{7,25}'; control.title = 'Телефон нөмірін цифрмен енгізіңіз.'; }
   control.required = required;
   label.append(control);
   parent.append(label);
   return control;
+}
+
+
+function personName(parent, initial = '') {
+  const parts = initial.trim().split(/\s+/).filter(Boolean);
+  const last = field(parent, 'Тегі', { autocomplete: 'family-name', maxlength: 59 });
+  const first = field(parent, 'Аты', { autocomplete: 'given-name', maxlength: 59 });
+  if (parts.length > 1) { last.value = parts.shift(); first.value = parts.join(' '); }
+  else first.value = parts[0] || '';
+  for (const input of [first, last]) {
+    const validate = () => input.setCustomValidity(
+      /^[\p{L}][\p{L}\p{M} ’'-]*$/u.test(input.value.trim()) ? '' : 'Әріптермен толтырыңыз. Цифр енгізуге болмайды.');
+    input.addEventListener('input', validate);
+    input.addEventListener('change', validate);
+  }
+  return { get value() { return last.value.trim() + ' ' + first.value.trim(); } };
 }
 
 function formIn(parent, label, handler) {
@@ -278,7 +296,7 @@ async function settings(recovery = false) {
         message.textContent = 'Профиль жаңартылды.';
         await settings();
       });
-      const name = field(edit.form, 'Аты-жөні', { autocomplete: 'name' }); name.value = profile.full_name;
+      const name = personName(edit.form, profile.full_name);
       const age = field(edit.form, 'Жасы', { type: 'number' }); age.min = 5; age.max = 120; age.value = profile.age;
       const phone = field(edit.form, 'Телефон', { type: 'tel' }); phone.value = profile.phone;
       const region = field(edit.form, 'Облыс немесе қала'); region.value = profile.region;
@@ -319,7 +337,7 @@ function profileForm() {
   });
   const role = field(form, 'Рөл', { options: roles });
   role.value = chosenRole;
-  const name = field(form, 'Аты-жөні', { autocomplete: 'name' });
+  const name = personName(form);
   const age = field(form, 'Жасы', { type: 'number' });
   age.min = 5;
   age.max = 120;
@@ -659,6 +677,16 @@ function assignmentForm(card, group, loadMaterials) {
     message.textContent = 'Тапсырма жарияланды.';
   });
   const format = field(form, 'Тапсырма түрі', { options: {'':'Таңдаңыз',...taskKinds,...Object.fromEntries(Object.entries(games).map(([k,v])=>[k,'Ойын · '+v[0]]))} });
+  const gameGallery=el('div','','game-gallery');
+  gameGallery.append(el('h3','Ойын арқылы үйрену'));
+  for(const [key,game] of Object.entries(games)){
+    const choice=button(game[0]+' — '+game[1],()=>{
+      format.value=key;format.dispatchEvent(new Event('input'));
+      for(const item of gameGallery.querySelectorAll('button'))item.setAttribute('aria-pressed',String(item===choice));
+    },true);
+    choice.setAttribute('aria-pressed','false');gameGallery.append(choice);
+  }
+  form.append(gameGallery);
   const topic = field(form, 'Тақырып');
   const difficulty=field(form,'Қиындығы',{options:{'':'Таңдаңыз',easy:'Оңай',medium:'Орташа',hard:'Қиын'}});
   const today=new Date(Date.now()+5*3600000);
