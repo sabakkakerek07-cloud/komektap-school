@@ -25,6 +25,8 @@ const statuses = { scheduled: 'Жоспарланған', open: 'Орындау�
 let session;
 let workCleanup = () => {};
 let resultsRefresh;
+let noticeSchedule = [];
+let noticeRole = 'student';
 let chosenRole = sessionStorage.getItem('komektap-signup-role') || 'teacher';
 
 function el(tag, text = '', className = '') {
@@ -85,6 +87,36 @@ function formIn(parent, label, handler) {
   };
   parent.append(form);
   return { form, submit };
+}
+
+function reveal(parent, label, heading = label) {
+  const drawer = el('details', '', 'portal-drawer');
+  drawer.append(el('summary', label));
+  const body = el('div', '', 'portal-drawer-body');
+  if (heading !== label) body.append(el('h3', heading));
+  drawer.append(body);
+  parent.append(drawer);
+  return body;
+}
+
+function tabs(items) {
+  const bar = el('nav', '', 'portal-tabs');
+  const sections = items.map(([label, card]) => {
+    const tab = button(label, () => activate(card), true);
+    tab.setAttribute('aria-pressed', 'false');
+    bar.append(tab);
+    return { tab, card };
+  });
+  function activate(selected) {
+    for (const { tab, card } of sections) {
+      const active = card === selected;
+      tab.classList.toggle('active', active);
+      tab.setAttribute('aria-pressed', String(active));
+      card.hidden = !active;
+    }
+  }
+  if (sections.length) activate(sections[0].card);
+  return bar;
 }
 
 async function rpc(name, args) {
@@ -221,10 +253,34 @@ function signIn(mode = 'login') {
   card.append(navigation);
 }
 
-function settings(recovery = false) {
+async function settings(recovery = false) {
   area.replaceChildren();
-  const card = panel(recovery ? 'Жаңа құпиясөз' : 'Аккаунт баптаулары');
-  const { form, submit } = formIn(card, 'Құпиясөзді сақтау', async () => {
+  const card = panel(recovery ? 'Жаңа құпиясөз' : 'Менің профилім');
+  if (!recovery) {
+    const profile = await rpc('profile');
+    if (profile) {
+      card.append(el('p', roles[profile.role] + ' · ' + (session.user.email || '')));
+      card.append(el('p', profile.full_name + ' · ' + profile.school + ' · ' + profile.region, 'profile-summary'));
+      const edit = formIn(reveal(card, 'Профильді өңдеу'), 'Өзгерістерді сақтау', async () => {
+        await rpc('update_profile', { p_name: name.value, p_age: Number(age.value), p_phone: phone.value,
+          p_region: region.value, p_school: school.value, p_details: details.value });
+        message.textContent = 'Профиль жаңартылды.';
+        await settings();
+      });
+      const name = field(edit.form, 'Аты-жөні', { autocomplete: 'name' }); name.value = profile.full_name;
+      const age = field(edit.form, 'Жасы', { type: 'number' }); age.min = 5; age.max = 120; age.value = profile.age;
+      const phone = field(edit.form, 'Телефон', { type: 'tel' }); phone.value = profile.phone;
+      const region = field(edit.form, 'Облыс немесе қала'); region.value = profile.region;
+      const school = field(edit.form, 'Мектеп'); school.value = profile.school;
+      const details = field(edit.form, profile.role === 'teacher' ? 'Сабақ беретін сыныптар' :
+        profile.role === 'guardian' ? 'Баланың толық аты-жөні' : 'Сыныбы және мұғалім', { maxlength: 240 });
+      details.value = profile.details;
+      edit.form.append(edit.submit);
+      card.append(el('p', 'Сыныпқа мүшелік мұғалім тіркеген пошта арқылы анықталады.'));
+    }
+  }
+  const security = recovery ? card : reveal(card, 'Кіру және қауіпсіздік');
+  const { form, submit } = formIn(security, 'Құпиясөзді сақтау', async () => {
     await authCall(client.auth.updateUser({ password: password.value }));
     await route();
     message.textContent = 'Құпиясөз сақталды.';
@@ -233,7 +289,7 @@ function settings(recovery = false) {
   password.minLength = 12;
   form.append(submit);
   if (recovery) return;
-  const emailForm = formIn(card, 'Логин поштасын өзгерту', async () => {
+  const emailForm = formIn(security, 'Логин поштасын өзгерту', async () => {
     await authCall(client.auth.updateUser({ email: email.value }, { emailRedirectTo: redirectTo }));
     message.textContent = 'Поштаңызға келген растау сілтемелерін ашыңыз.';
   });
@@ -274,7 +330,7 @@ function dates(row) {
   return stamp.format(new Date(row.opens)) + ' – ' + stamp.format(new Date(row.closes));
 }
 
-function showCalendar(card, rows, student) {
+function showCalendar(card, rows, student, onArchive) {
   if (!rows.length) card.append(el('p', 'Тапсырма әзірше жарияланбаған.'));
   for (const row of rows) {
     const item = el('article', '', 'task portal-task');
@@ -287,6 +343,7 @@ function showCalendar(card, rows, student) {
       item.append(el('p', 'Жауап бергені: ' + row.answered_count + ' / ' + row.student_count +
         ' · Бағаланғаны: ' + row.graded_count + ' / ' + row.student_count));
     }
+    if (onArchive && row.id) item.append(button('Жою', () => onArchive(row), true));
     card.append(item);
   }
 }
@@ -346,35 +403,117 @@ function watchResults(card, initialRows, refreshCalendar) {
       if (next !== last) {
         last = next;
         await showResults(rows, card);
+        noticeCenter(noticeSchedule, rows, noticeRole);
       }
       if (refreshCalendar) await refreshCalendar();
     } catch (error) { showError(error); }
   }, 10000);
 }
 
-function studentNotifications(rows) {
-  const active = rows.filter(row => row.status === 'open' || row.status === 'submitted');
-  if (!active.length) return;
-  const card = panel('Хабарламалар');
-  for (const row of active) {
-    const text = row.status === 'open' ? 'Тапсырма ашылды' : 'Жауабыңыз қабылданды. Нәтиже мерзім аяқталғанда көрінеді';
-    card.append(el('p', row.topic + ' · ' + text));
+function noticeCenter(schedule, results, role) {
+  noticeSchedule = schedule;
+  noticeRole = role;
+  const now = Date.now();
+  const notices = [];
+  for (const row of schedule) {
+    const key = row.id || [row.topic,row.opens,row.closes].join(':');
+    notices.push({ key: key + ':assigned', when: Date.parse(row.opens) - 86400000,
+      label: 'Тапсырма жарияланды', text: row.topic + ' · ' + dates(row) });
+    if (Date.parse(row.opens) <= now) notices.push({ key: key + ':open', when: Date.parse(row.opens),
+      label: 'Тапсырма ашылды', text: row.topic });
+    if (Date.parse(row.closes) <= now) notices.push({ key: key + ':closed', when: Date.parse(row.closes),
+      label: 'Тапсырма жабылды', text: row.topic + (role === 'student' ? ' · Нәтижелерді қараңыз' : '') });
   }
+  for (const row of results) {
+    const key = (row.homework_id || row.topic) + ':' + row.student;
+    notices.push({ key: key + ':result', when: Date.parse(row.closes),
+      label: role === 'teacher' ? 'Оқушының жұмысы бағаланды' : 'Нәтиже дайын',
+      text: [row.student_name, row.topic, row.score + ' / 10'].filter(Boolean).join(' · ') });
+    if (row.confirmed) notices.push({ key: key + ':confirmed', when: Date.parse(row.closes) + 1,
+      label: 'Мұғалім бағаны растады', text: [row.student_name,row.topic].filter(Boolean).join(' · ') });
+  }
+  notices.sort((a,b) => (b.when || 0) - (a.when || 0));
+  const storageKey = 'komektap-read:' + session.user.id;
+  let seen;
+  try { seen = new Set(JSON.parse(localStorage.getItem(storageKey) || '[]')); } catch { seen = new Set(); }
+  const unread = notices.filter(item => !seen.has(item.key)).length;
+  const existing = document.querySelector('#notice-center');
+  if (existing) existing.remove();
+  const card = el('section', '', 'card portal-panel portal-notices');
+  card.id = 'notice-center';
+  card.append(el('h2', 'Хабарламалар'));
+  if (!notices.length) card.append(el('p', 'Жаңа хабарлама жоқ.'));
+  for (const item of notices.slice(0,30)) {
+    const line = el('div', '', seen.has(item.key) ? 'portal-notice' : 'portal-notice unread');
+    line.append(el('strong', item.label), el('span', item.text));
+    card.append(line);
+  }
+  const bell = document.querySelector('#notice-button');
+  if (bell) bell.remove();
+  const control = button('Хабарламалар' + (unread ? ' · ' + unread : ''), () => {
+    card.hidden = !card.hidden;
+    if (!card.hidden) {
+      localStorage.setItem(storageKey, JSON.stringify(notices.slice(0,100).map(item => item.key)));
+      for (const line of card.querySelectorAll('.unread')) line.classList.remove('unread');
+      control.textContent = 'Хабарламалар';
+    }
+  }, true);
+  control.id = 'notice-button';
+  account.prepend(control);
+  card.hidden = true;
+  area.prepend(card);
 }
 
 async function teacher() {
   const groups = await rpc('classes');
-  const card = panel('Менің сыныптарым');
-  for (const group of groups) card.append(button(group.name + ' · ' + group.grade + '-сынып', () => classroom(group), true));
+  const card = panel('Сыныптар');
+  card.append(el('p', 'Сыныпты таңдаңыз. Қосымша әрекеттер қажет болғанда ғана ашылады.'));
+  const classList = el('div', '', 'portal-class-list');
+  for (const group of groups) {
+    const item = el('div', '', 'portal-class-item');
+    item.append(button(group.name + ' · ' + group.grade + '-сынып', () => classroom(group), true),
+      button('Жою', async () => {
+        if (!confirm('«' + group.name + '» сыныбын тізімнен алып тастайсыз ба? Оқушылардың жауаптары мен бағалары сақталады. Кейін қалпына келтіруге болады.')) return;
+        await rpc('archive', { p_kind: 'class', p_id: group.id, p_restore: false });
+        await route();
+      }, true));
+    classList.append(item);
+  }
+  card.append(classList);
   if (!groups.length) card.append(el('p', 'Әзірше сынып ашылған жоқ.'));
-  const { form, submit } = formIn(card, 'Сынып ашу', async () => {
+  const create = reveal(card, '+ Сынып ашу');
+  const { form, submit } = formIn(create, 'Сынып ашу', async () => {
     await rpc('create_class', { p_name: name.value, p_grade: Number(grade.value) });
     await route();
   });
   const name = field(form, 'Сынып атауы');
   const grade = field(form, 'Сынып деңгейі', { options: Object.fromEntries(Array.from({ length: 7 }, (_, i) => [i + 5, i + 5 + '-сынып'])) });
   form.append(submit);
-  card.append(button('Жазбаша жауаптарды ЖИ арқылы бағалау', async () => {
+  const archive = reveal(card, 'Жойылғандарды көру және қалпына келтіру');
+  const archived = await rpc('archived');
+  for (const group of archived.classes || []) {
+    const line = el('div', '', 'portal-archive-row');
+    line.append(el('span', group.name + ' · ' + group.grade + '-сынып'),
+      button('Қалпына келтіру', async () => {
+        await rpc('archive', { p_kind: 'class', p_id: group.id, p_restore: true });
+        await route();
+      }, true));
+    archive.append(line);
+  }
+  for (const work of archived.homework || []) {
+    const line = el('div', '', 'portal-archive-row');
+    line.append(el('span', work.class_name + ' · ' + work.topic),
+      button('Қалпына келтіру', async () => {
+        await rpc('archive', { p_kind: 'homework', p_id: work.id, p_restore: true });
+        await route();
+      }, true));
+    archive.append(line);
+  }
+  if (!(archived.classes?.length || archived.homework?.length))
+    archive.append(el('p', 'Жойылған сынып немесе тапсырма жоқ.'));
+  const service = reveal(card, 'Қосымша: жазбаша жұмыстарды қайта тексеру');
+  service.append(el('p', 'Әдетте бағалау автоматты түрде жүреді. Тек нәтиже кідірсе қолданыңыз.'));
+  service.append(button('Қазір қайта тексеру', async () => {
     const { session: activeSession } = await authCall(client.auth.getSession());
     const response = await fetch(supabaseUrl + '/functions/v1/grade-examples', {
       method: 'POST', headers: { Authorization: 'Bearer ' + activeSession.access_token,
@@ -386,6 +525,8 @@ async function teacher() {
   }, true));
   const results = await rpc('report');
   watchResults(await showResults(results), results);
+  const schedules = await Promise.all(groups.map(group => rpc('teacher_homework', { p_class: group.id })));
+  noticeCenter(schedules.flat(), results, 'teacher');
 }
 
 async function classroom(group) {
@@ -399,7 +540,7 @@ async function classroom(group) {
   rosterCard.append(el('p', 'Осы жерге пошта қосылғанда хат пен код жіберілмейді. Оқушы тізімдегі поштамен «Google арқылы кіру» батырмасын басып, «Оқушы» рөлін таңдайды.'));
   if (!roster.length) rosterCard.append(el('p', 'Оқушы тізімі бос.'));
   for (const row of roster) rosterCard.append(el('p', row.learner_name + ' · ' + row.learner_email + ' · ' + (row.student ? 'Сыныпқа қосылған' : 'Тізімге енгізілді · осы поштамен кірсін')));
-  const add = formIn(rosterCard, 'Оқушыны қосу', async () => {
+  const add = formIn(reveal(rosterCard, '+ Оқушы қосу'), 'Оқушыны қосу', async () => {
     await rpc('add_learner', { p_class: group.id, p_name: name.value, p_email: email.value, p_parent: parent.value });
     await classroom(group);
     message.textContent = 'Оқушы мен ата-ана пошталары тізімге сақталды. Екеуі де сайтқа өз Google поштасымен кіреді.';
@@ -429,7 +570,12 @@ async function classroom(group) {
   edit.form.append(edit.submit);
   const loadMaterials = materialFiles(resources, group);
   const assignmentCard = panel('Жарияланған тапсырмалар', card);
-  showCalendar(assignmentCard, assignments, false);
+  const archiveAssignment = async row => {
+    if (!confirm('«' + row.topic + '» тапсырмасын күнтізбеден алып тастайсыз ба? Жауаптар мен бағалар сақталады. Кейін қалпына келтіруге болады.')) return;
+    await rpc('archive', { p_kind: 'homework', p_id: row.id, p_restore: false });
+    await classroom(group);
+  };
+  showCalendar(assignmentCard, assignments, false, archiveAssignment);
   let lastAssignments = JSON.stringify(assignments);
   resultsRefresh = setInterval(async () => {
     if (document.hidden) return;
@@ -439,11 +585,18 @@ async function classroom(group) {
       if (next !== lastAssignments) {
         lastAssignments = next;
         assignmentCard.replaceChildren(el('h2', 'Жарияланған тапсырмалар'));
-        showCalendar(assignmentCard, current, false);
+        showCalendar(assignmentCard, current, false, archiveAssignment);
       }
     } catch (error) { showError(error); }
   }, 10000);
-  assignmentForm(panel('Жаңа тапсырма', card), group, loadMaterials);
+  const composer = panel('Тапсырма жасау', card);
+  assignmentForm(composer, group, loadMaterials);
+  card.prepend(tabs([
+    ['Тапсырмалар', assignmentCard], ['Жаңа тапсырма', composer],
+    ['Оқушылар', rosterCard], ['Ата-аналар', parents], ['Оқу материалдары', resources],
+  ]));
+  const results = await rpc('report');
+  noticeCenter(assignments, results, 'teacher');
 }
 
 function assignmentForm(card, group, loadMaterials) {
@@ -644,7 +797,7 @@ async function route() {
   area.replaceChildren();
   if (!session) return signIn();
   title.textContent = 'Жеке кабинет';
-  account.append(button('Аккаунт', () => settings(), true), button('Шығу', async () => {
+  account.append(button('Профиль', () => settings(), true), button('Шығу', async () => {
     await authCall(client.auth.signOut({ scope: 'local' }));
     session = null;
     signIn();
@@ -665,26 +818,45 @@ async function route() {
     const card = panel('Менің сыныптарым');
     card.append(el('p', memberships.length ? memberships.map(row => row.class).join(', ') : 'Мұғалім тіркелген поштаңызды сынып тізіміне қосқанда сынып осы жерде көрінеді.'));
     const schedule = await rpc('calendar');
-    studentNotifications(schedule);
+    const current = schedule.filter(row => row.status === 'open');
+    const priority = panel('Қазір орындауға болады');
+    if (current.length) showCalendar(priority, current, true);
+    else priority.append(el('p', 'Қазір ашық тапсырма жоқ. Келесі тапсырмалар күнтізбеде көрсетілген.'));
     const calendarCard = panel('Тапсырма күнтізбесі');
     showCalendar(calendarCard, schedule, true);
     let previousSchedule = JSON.stringify(schedule);
     const resultsCard = await showResults(results);
+    area.insertBefore(tabs([
+      ['Күнтізбе', calendarCard], ['Нәтижелер мен қатемен жұмыс', resultsCard],
+    ]), calendarCard);
+    noticeCenter(schedule, results, 'student');
     watchResults(resultsCard, results, async () => {
       const current = await rpc('calendar');
       const next = JSON.stringify(current);
       if (next === previousSchedule) return;
       previousSchedule = next;
+      priority.replaceChildren(el('h2', 'Қазір орындауға болады'));
+      const active = current.filter(row => row.status === 'open');
+      if (active.length) showCalendar(priority, active, true);
+      else priority.append(el('p', 'Қазір ашық тапсырма жоқ. Келесі тапсырмалар күнтізбеде көрсетілген.'));
       calendarCard.replaceChildren(el('h2', 'Тапсырма күнтізбесі'));
       showCalendar(calendarCard, current, true);
+      noticeCenter(current, await rpc('report'), 'student');
     });
   } else {
     const card = panel('Балаңыздың сыныбы');
     if (!memberships.length) card.append(el('p', 'Байланыс табылмады. Мұғалім енгізген пошта мен балаңыздың толық аты-жөні сәйкес болуға тиіс.'));
     for (const row of memberships)
       card.append(el('p', row.child + ' · ' + row.class + ' · ' + (row.approved ? 'Расталды' : 'Мұғалім растауы күтілуде')));
-    showCalendar(panel('Балаңызға берілген тапсырмалар'), await rpc('family_calendar'), false);
-    watchResults(await showResults(results), results);
+    const familySchedule = await rpc('family_calendar');
+    const familyCard = panel('Балаңызға берілген тапсырмалар');
+    showCalendar(familyCard, familySchedule, false);
+    const familyResults = await showResults(results);
+    area.insertBefore(tabs([
+      ['Тапсырмалар', familyCard], ['Бағалар мен кері байланыс', familyResults],
+    ]), familyCard);
+    watchResults(familyResults, results);
+    noticeCenter(familySchedule, results, 'guardian');
   }
 }
 
