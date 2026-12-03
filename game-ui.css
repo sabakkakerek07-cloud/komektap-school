@@ -1,0 +1,27 @@
+/* Komektap game workshop: artwork uses the six existing illustrated scenes. */
+.game-gallery .game-choice{padding:0!important;display:flex;flex-direction:column;align-items:stretch;overflow:hidden;min-height:275px;gap:6px}
+.game-gallery .game-choice>.ui-icon{display:none}
+.game-gallery .game-choice>strong,.game-gallery .game-choice>span:not(.game-art),.game-gallery .game-choice>small{margin-inline:17px}
+.game-gallery .game-choice>strong{font-size:17px;line-height:1.3}
+.game-gallery .game-choice>small{margin-bottom:15px;color:#5349a4;font-weight:800}
+.game-gallery .game-choice .game-art.mission{position:relative;inset:auto;display:block;flex:none;width:100%;height:155px;min-height:0;padding:0;border-radius:0;background:#292a40;overflow:hidden}
+.game-gallery .game-choice .game-art.mission>.playfield{position:absolute;inset:0;display:block;padding:0;min-height:0;width:100%;height:100%;background-position:center;background-size:cover;transition:transform .3s ease}
+.game-gallery .game-choice:hover .game-art>.playfield{transform:scale(1.05)}
+.game-gallery .game-choice .game-art:after{content:'';position:absolute;inset:0;background:linear-gradient(0deg,#1b1b2777,transparent 40%);pointer-events:none}
+.game-gallery .sort-config,.game-gallery .itinerary,.game-gallery>.field-hint{grid-column:1/-1}
+.game-gallery .sort-config{padding:18px;border:1px solid #d8d4f1;border-radius:18px;background:#fbfaff}
+.game-gallery .sort-config summary{cursor:pointer;font-weight:800;font-size:16px}
+.game-gallery .sort-config label{display:block;margin-block:14px}
+.game-gallery .sort-config textarea{min-height:96px}
+.game-gallery .itinerary{padding:0;margin:8px 0 18px;list-style:none;display:grid;gap:8px}
+.game-gallery .game-stage-row{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#f5f3fc;border:1px solid #dfdcf4;border-radius:15px;padding:9px 12px}
+.game-gallery .game-stage-row strong{font-size:14px}
+.game-gallery .game-stage-actions{display:flex;flex-wrap:wrap;gap:5px}
+.game-gallery .game-stage-actions button{padding:6px 10px;min-height:34px;font-size:12px;background:white}
+.mission .sort-rack{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:14px;min-height:150px;padding:20px;background:#171a26bb;border:2px solid #a6e86299;border-radius:24px;box-shadow:0 16px 35px #0007}
+.mission .playzone .sort-rack .sort-token{display:inline-flex;margin:5px;max-width:none;cursor:grab;box-shadow:0 8px 0 #494c35,0 15px 22px #0005;touch-action:none}
+.mission .playzone .sort-rack .sort-token.selected{outline:4px solid #fff;transform:translateY(-3px)}
+.mission .playzone .sort-destinations{margin-top:35px}
+.mission .playzone .sort-destinations .target{display:flex;align-items:center;justify-content:center;flex:1 1 170px;min-width:135px;min-height:105px;background:linear-gradient(145deg,#dcff79,#bce67b);border:5px solid #f5ffc0;box-shadow:0 10px 0 #5a692a,0 18px 30px #0008;color:#23251c;font-size:clamp(15px,2vw,23px)}
+.mission .mission-status{font-weight:700;line-height:1.5}
+@media(max-width:700px){.game-gallery .game-choice{min-height:245px}.game-gallery .game-choice .game-art.mission{height:130px}.game-gallery .game-stage-row{align-items:flex-start;flex-direction:column}.mission .playzone .sort-destinations .target{min-height:75px;flex-basis:125px}}
