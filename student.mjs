@@ -837,17 +837,16 @@ function assignmentForm(card, group, loadMaterials) {
   gameGallery.append(itinerary);
   function syncMode(reset=false){
     gameGallery.hidden=mode.value!=='game';format.parentElement.hidden=!gameGallery.hidden;
-    difficulty.parentElement.hidden=!gameGallery.hidden;difficulty.disabled=!gameGallery.hidden;
     count.parentElement.hidden=!gameGallery.hidden;count.disabled=!gameGallery.hidden;
     editor.hidden=!gameGallery.hidden;rule.parentElement.hidden=!gameGallery.hidden;
-    if(mode.value==='game')difficulty.value='medium';else if(reset)difficulty.value='';
+    if(mode.value==='game'&&!difficulty.value)difficulty.value='medium';
     generate.textContent=mode.value==='game'?'✦ Ойынды автоматты жасау':'Генерациялау';
     if(reset){format.value='';count.value='';}syncSequence();}
   mode.addEventListener('change',()=>{syncMode(true);updateDraftState();});
   form.append(gameGallery);
   form.append(el('h3','2. Тақырып пен деңгей'));
   const topic=field(form,'Тақырып');
-  const difficulty=field(form,'Қиындығы',{options:{'':'Деңгейді таңдаңыз',easy:'Оңай',medium:'Орташа',hard:'Қиын'}});
+  const difficulty=field(form,'Қиындық деңгейі',{options:{'':'Деңгейді таңдаңыз',easy:'Оңай',medium:'Орташа',hard:'Қиын'}});
   form.append(el('h3','3. Орындау уақыты'));
 
   const startMode=field(form,'Қашан ашылады?',{options:{scheduled:'Белгіленген уақытта ашу',now:'Жариялағанда бірден ашу'}});
@@ -894,6 +893,7 @@ function assignmentForm(card, group, loadMaterials) {
     if(!format.value)throw new Error('Тапсырма форматын немесе ойын үлгісін таңдаңыз.');
     const expected = context();
     const currentTopic = topic.value.trim();
+    const difficultyLabel = difficulty.selectedOptions[0].textContent;
     const kind = format.value;
     const selectedFormat = baseFormat(kind);
     busy = true;
@@ -905,7 +905,7 @@ function assignmentForm(card, group, loadMaterials) {
     try {
       const materials = await loadMaterials(currentTopic);
       activity.textContent = currentTopic + (row ? ' · Сұрақ жаңартылып жатыр…' : ' · '+count.value+' сұрақ жасалып жатыр…');
-      const make=(instruction,n)=>generateDraft({classId:group.id,topic:currentTopic,format:instruction+' · '+difficulty.selectedOptions[0].textContent,count:n,materials,replace:row?.prompt.value,mode:selectedFormat==='survey'?'survey':['test','match'].includes(selectedFormat)?'choice':'text'});
+      const make=(instruction,n)=>generateDraft({classId:group.id,topic:currentTopic,format:'Қиындық: '+difficultyLabel+' · '+instruction,count:n,materials,replace:row?.prompt.value,mode:selectedFormat==='survey'?'survey':['test','match'].includes(selectedFormat)?'choice':'text'});
       let result;
       if(mode.value==='game'){
         const keys=row?[sequence[questions.indexOf(row)]]:[...sequence];
