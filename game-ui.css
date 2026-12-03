@@ -25,3 +25,31 @@
 .mission .playzone .sort-destinations .target{display:flex;align-items:center;justify-content:center;flex:1 1 170px;min-width:135px;min-height:105px;background:linear-gradient(145deg,#dcff79,#bce67b);border:5px solid #f5ffc0;box-shadow:0 10px 0 #5a692a,0 18px 30px #0008;color:#23251c;font-size:clamp(15px,2vw,23px)}
 .mission .mission-status{font-weight:700;line-height:1.5}
 @media(max-width:700px){.game-gallery .game-choice{min-height:245px}.game-gallery .game-choice .game-art.mission{height:130px}.game-gallery .game-stage-row{align-items:flex-start;flex-direction:column}.mission .playzone .sort-destinations .target{min-height:75px;flex-basis:125px}}
+
+/* Each cover now shows the action performed in that particular game. */
+.game-gallery .game-choice .game-art.mission{isolation:isolate}
+.game-gallery .game-choice .game-art.mission:before{content:'';position:absolute;inset:0;z-index:1;background:linear-gradient(0deg,#13132399,#211e3550 65%,#2a215327)}
+.game-gallery .game-choice .cover-props{position:absolute;inset:0;z-index:3;display:flex;align-items:center;justify-content:center;gap:5px;padding:8px 8px 12px;pointer-events:none}
+.game-gallery .game-choice .cover-object{display:inline-flex;align-items:center;justify-content:center;position:relative;color:#252024;font-weight:900;font-size:12px;white-space:nowrap;text-shadow:none;box-shadow:0 5px 0 #5f535c,0 10px 18px #0008;border:2px solid #fff8;transform:rotate(-3deg);transition:transform .18s}
+.game-gallery .game-choice:hover .cover-object{transform:translateY(-4px) rotate(-1deg)}
+.game-gallery .game-choice .cover-sort{align-items:end;justify-content:space-around;padding-bottom:16px}
+.game-gallery .game-choice .cover-sort .cover-object:first-child{position:absolute;left:36%;top:14px;padding:8px 14px;background:#fff8cf;border-radius:10px;transform:rotate(-8deg);z-index:2}
+.game-gallery .game-choice .cover-sort .cover-object:nth-child(n+2){width:44%;min-height:68px;padding:10px 5px 4px;background:linear-gradient(145deg,#d4f95f,#79bd3d);border-radius:8px 8px 16px 16px;box-shadow:inset 0 10px #567e30,0 9px 0 #395a27,0 15px 20px #0009}
+.game-gallery .game-choice .cover-sort .cover-object:nth-child(3){background:linear-gradient(145deg,#d8b7fb,#b288e2);box-shadow:inset 0 10px #7453a0,0 9px 0 #61427f,0 15px 20px #0009}
+.game-gallery .game-choice .cover-wire{justify-content:space-between;padding-inline:24px}
+.game-gallery .game-choice .cover-wire:before{content:'';position:absolute;top:50%;left:30%;right:30%;height:9px;border-radius:30px;background:#b8ff55;box-shadow:0 0 10px 3px #b4ff71,0 0 24px #ceff52;transform:rotate(-8deg)}
+.game-gallery .game-choice .cover-wire .cover-object{z-index:1;border-radius:16px;padding:16px 11px;background:#e5dfef;box-shadow:0 0 0 4px #8877b9,0 9px 16px #0008}
+.game-gallery .game-choice .cover-span{align-items:start;padding-top:31px}
+.game-gallery .game-choice .cover-span .cover-object{padding:11px 8px;border-radius:11px;background:#e1fa7e;transform:rotate(5deg)}
+.game-gallery .game-choice .cover-span:after{content:'';position:absolute;left:10%;right:10%;bottom:14px;height:31px;border-radius:7px 7px 18px 18px;border:5px solid #e5c998;background:linear-gradient(#774da6,#373757);box-shadow:0 7px 16px #0008}
+.game-gallery .game-choice .cover-catchword .cover-object{padding:9px 11px;border-radius:50px;background:#d6ff71}
+.game-gallery .game-choice .cover-catchword .cover-object:nth-child(1){transform:translateY(-30px) rotate(-8deg)}
+.game-gallery .game-choice .cover-catchword .cover-object:nth-child(2){transform:translateY(-10px) rotate(8deg);background:#f5d8fc}
+.game-gallery .game-choice .cover-catchword .cover-object:last-child{align-self:end;font-size:43px;padding:0;background:none;border:0;box-shadow:none}
+.game-gallery .game-choice .cover-magnet .cover-object{padding:14px 8px;background:linear-gradient(#fffad8,#c0f06a);border-radius:12px}
+.game-gallery .game-choice .cover-magnet .cover-object:last-child{align-self:end;margin-bottom:7px;background:#cafcac;box-shadow:0 5px 0 #537d29,0 10px 17px #0009}
+.game-gallery .game-choice .cover-room{align-items:end;justify-content:space-evenly}
+.game-gallery .game-choice .cover-room .cover-object:first-child{position:absolute;top:9px;left:10%;font-size:28px;padding:4px 9px;border:0;background:#f9db73;border-radius:15px}
+.game-gallery .game-choice .cover-room .cover-object:nth-child(n+2){width:26%;height:94px;padding-top:20px;background:linear-gradient(130deg,#f8dc85,#b383d8);border:5px solid #f5dcad;border-radius:48px 48px 6px 6px;box-shadow:inset 0 0 0 4px #925e7d,0 5px 0 #5c425c,0 12px 18px #0008;font-size:20px}
+.game-gallery .game-choice .cover-room .cover-object:nth-child(3){background:linear-gradient(130deg,#f3f86d,#a9db60)}
+@media(max-width:600px){.game-gallery .game-choice .game-art.mission{height:170px}}
