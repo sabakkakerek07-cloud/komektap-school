@@ -1,6 +1,8 @@
 export function runMission({card,work,id,answers,el,button,rpc,save,route,showError,counter}){
  if(!document.querySelector('#mission-style')){const link=document.createElement('link');link.id='mission-style';link.rel='stylesheet';link.href=new URL('./mission.css',import.meta.url);document.head.append(link);}
- const keys=work.rule.split('\n')[0].split(' · ')[1].split(',');
+ const lines=work.rule.split('\n');
+ const keys=lines[0].split(' · ')[1].split(',');
+ const groups=lines[1]?.startsWith('Ойын топтары · ')?lines[1].split(' · ')[1].split(','):keys.map((_,i)=>String(i));
  const kinds=['sort','wire','span','catchword','magnet','room'];
  const titles=['Сөздерді сұрыпта','Сымды жалға','Сөйлем көпірі','Сөз аулаушы','Сөз құрастыр','Құпия бөлме'];
  const questions=[...work.questions].sort((a,b)=>Number(a.id)-Number(b.id));
@@ -21,15 +23,18 @@ export function runMission({card,work,id,answers,el,button,rpc,save,route,showEr
     node.onpointerup=stop;node.onpointercancel=stop;
    };
  }
- async function attempt(value){
+ async function attempt(value,question=current){
    if(busy||disposed)return;busy=true;
    try{
-    const ok=await rpc('game_move',{p_id:id,p_question:String(current.id),p_move:value});
+    const ok=await rpc('game_move',{p_id:id,p_question:String(question.id),p_move:value});
     if(disposed)return;
-    if(!ok){draw();status.textContent='Қайта байқап көр.';scene.animate([{transform:'translateX(-4px)'},{transform:'translateX(4px)'},{transform:'none'}],200);return;}
-    answers[current.id]=value;
-    try{await save(false);}catch(error){delete answers[current.id];throw error;}
-    if(disposed)return;tick=()=>{};zone.replaceChildren(el('div','✦','gate-open'));status.textContent='Дұрыс! Қақпа ашылды.';
+    if(!ok){draw();status.textContent='Қате қорапқа түсті. Карточка орнына қайтты, тағы байқап көр.';scene.animate([{transform:'translateX(-4px)'},{transform:'translateX(4px)'},{transform:'none'}],200);return;}
+    answers[question.id]=value;
+    try{await save(false);}catch(error){delete answers[question.id];throw error;}
+    if(disposed)return;tick=()=>{};
+    const next=questions.findIndex(q=>!answers[q.id]);
+    if(kind==='sort'&&next>=0&&groups[next]===groups[questions.indexOf(question)]){draw();status.textContent='Дұрыс! Келесі сөзді қорапқа сал.';return;}
+    zone.replaceChildren(el('div','✦','gate-open'));status.textContent='Дұрыс! Қақпа ашылды.';
     zone.append(control('Келесі кезеңге өту →',draw,'gate-next'));
    }catch(e){showError(e);status.textContent=e.message||'Байланысты тексеріңіз.';}finally{busy=false;}
  }
@@ -39,6 +44,24 @@ export function runMission({card,work,id,answers,el,button,rpc,save,route,showEr
    current=questions[i];kind=keys[Number(current.id)-1];const n=kinds.indexOf(kind),choices=current.choices||[];
    title.textContent=titles[n];stage.textContent=(i+1)+' / '+questions.length;board.dataset.scene=n;
    const [clue,pieces]=current.prompt.split('\n◇ ');prompt.textContent=clue;
+   if(kind==='sort'){
+    const box=el('div','','sort-rack');
+    const same=questions.map((q,j)=>({q,j})).filter(({q,j})=>groups[j]===groups[i]&&!answers[q.id]);
+    const categories=[...new Set(same.flatMap(({q})=>q.choices||[]))];
+    prompt.textContent='Сөздерді тиісті қораптарға орналастыр';
+    status.textContent='Сөзді басып, қорапқа апар. Қате болса сөзің орнына қайтады.';
+    const containers=el('div','','destinations sort-destinations');
+    for(const category of categories){const target=control('📦 '+category,()=>{},'target target-sort');target.dataset.target=category;containers.append(target);}
+    for(const {q} of same){
+      const chip=control(q.prompt.split('\n◇ ')[0],()=>{chip.classList.toggle('selected');status.textContent='Енді тиісті қорапты бас.';},'drag-token sort-token');
+      draggable(chip,t=>attempt(t.dataset.target,q));box.append(chip);
+    }
+    containers.querySelectorAll('[data-target]').forEach(target=>target.onclick=()=>{
+      const selected=box.querySelector('.selected');if(!selected){status.textContent='Алдымен бір сөзді таңда.';return;}
+      const q=same[[...box.children].indexOf(selected)]?.q;if(q)attempt(target.dataset.target,q);
+    });
+    zone.append(box,containers);return;
+   }
    if(kind==='span'||kind==='magnet'){
     const parts=JSON.parse(pieces||'[]'),chosen=[],rack=el('div','','tile-rack'),slots=el('div','','tile-slots');slots.dataset.target='slot';
     status.textContent=kind==='span'?'Сөздерді ретімен көпірге орналастыр.':'Бөлшектерді машинаға ретімен сал.';
