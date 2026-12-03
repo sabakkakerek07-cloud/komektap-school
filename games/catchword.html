@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="kk"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Сөз аулаушы · Komektap</title>
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:#111c33;color:#fff7e6;font:16px "Trebuchet MS","Segoe UI",sans-serif;color-scheme:dark}button{font:inherit;color:inherit;cursor:pointer}button:focus-visible{outline:3px solid #ffda87;outline-offset:3px}
+.world{position:relative;isolation:isolate;min-height:100svh;display:flex;flex-direction:column;background:#1b3048}.world:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(#102039a6,#14223933,#102033d5),url("./art/catchword.jpg") center/cover}
+header{display:flex;justify-content:space-between;align-items:center;padding:15px clamp(12px,4vw,50px);gap:8px}.brand{display:flex;gap:9px;align-items:center;font-size:18px;font-weight:900}.logo{background:#ffdf86;color:#242438;padding:5px 10px;border-radius:10px;box-shadow:0 4px #9f793f;font-size:22px}.tools{display:flex;gap:7px}.tool{background:#223047;border:1px solid #9d9cc0;border-radius:10px;width:40px;height:38px;line-height:1.1}.tool:hover{background:#465178}
+main{width:min(930px,calc(100% - 24px));margin:auto;display:grid;gap:10px;padding:3px 0 16px}.head{display:flex;justify-content:space-between;align-items:center;gap:14px;background:linear-gradient(125deg,#263750f5,#352941ed);border:1px solid #c4bbdb99;border-radius:18px;padding:12px clamp(12px,3vw,24px);box-shadow:0 8px 17px #10102688}h1,p{margin:0}h1{font-size:clamp(23px,4vw,36px)}.stage{font-size:12px;font-weight:900;color:#ffd98c;margin-bottom:3px}.hud{min-width:130px;display:grid;gap:5px;font-size:13px}.hud div{display:flex;justify-content:space-between;gap:8px}.hud strong{color:#a5fbd5}.track{height:9px;border-radius:9px;background:#120f24;overflow:hidden}.track b{display:block;height:100%;background:linear-gradient(90deg,#82edd5,#ffe286);transition:width .3s}
+.field{position:relative;border:2px solid #e9c082a8;border-radius:18px;height:clamp(235px,47svh,460px);background:linear-gradient(#10203bbd,#2f23543b 74%,#141e35b3);overflow:hidden;touch-action:none;box-shadow:inset 0 0 28px #0b1231a8,0 6px #281f36}.lanes{position:absolute;inset:0;display:grid;grid-template-columns:repeat(3,1fr)}.lane{border:0;border-right:1px dashed #eee8ff55;background:transparent}.lane:last-child{border-right:0}.lane:hover,.lane[aria-pressed=true]{background:#ffedc314}.lane:focus-visible{outline-offset:-5px}.layer{position:absolute;inset:0;pointer-events:none}
+.drop{position:absolute;top:0;left:0;display:grid;place-items:center;width:28%;height:39px;border:1px solid #ffdd9b;border-radius:10px;background:linear-gradient(160deg,#fff4cc,#efbe76);color:#3c271f;box-shadow:0 4px #976841,0 8px 20px #0006;font-size:clamp(12px,2.5vw,20px);font-weight:900;padding:2px;text-align:center;will-change:transform}.drop[hidden]{display:none}.catchline{position:absolute;inset:auto 0 49px;border-top:2px dashed #ffedb77a}
+.basket{position:absolute;left:16.666%;bottom:10px;transform:translateX(-50%);width:clamp(62px,17%,106px);height:39px;transition:left .16s ease-out;filter:drop-shadow(0 5px 5px #080f18)}.basket:before{content:"";position:absolute;inset:0 6px;border:3px solid #c07938;border-radius:5px 5px 22px 22px;background:repeating-linear-gradient(0deg,#aa602b 0 4px,#dc9b4c 4px 8px);box-shadow:inset 0 -8px #66372463}.basket:after{content:"";position:absolute;inset:-5px 0 auto;height:11px;background:#6e411f;border:4px solid #ffd084;border-radius:50%;box-shadow:0 2px #8c4f28}.basket.good{animation:bounce .42s}.basket.bad{animation:shake .42s}.spark{position:absolute;bottom:55px;translate:-50%;color:#ffe992;font-size:30px;animation:spark .55s both;text-shadow:0 0 14px #ffca63}
+@keyframes bounce{50%{translate:0 -11px;filter:drop-shadow(0 0 12px #bbffa2)}}@keyframes shake{25%,75%{translate:-7px}50%{translate:7px}}@keyframes spark{to{translate:-50% -36px;opacity:0}}
+.prompt{text-align:center;background:#202b43;border:1px solid #c4bae176;border-radius:13px;padding:9px;color:#fff0b7;font-weight:900;font-size:clamp(14px,3vw,20px)}
+.bottom{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:stretch}.arrow,.primary{border-radius:10px;background:#ffdf86;border:1px solid #fff2c6;color:#2d2633;font-weight:900;box-shadow:0 3px #a87943;min-height:40px;padding:6px 13px}.arrow{font-size:19px;min-width:43px}
+.feedback{background:#17273de8;border:1px solid #a7a1c981;border-radius:10px;display:grid;place-items:center;text-align:center;padding:6px;font-size:13px}.feedback[data-tone=bad]{color:#ffcbad}.feedback[data-tone=good]{color:#bbffca}
+.overlay{position:fixed;inset:0;z-index:4;display:grid;place-items:center;padding:15px;background:#10172ea8;backdrop-filter:blur(4px)}.dialog{width:min(430px,100%);text-align:center;padding:23px;border:2px solid #d6bd83;border-radius:21px;background:linear-gradient(140deg,#303454,#22243c);box-shadow:0 16px 55px #000a}.dialog h2{margin:0 0 9px}.dialog p{color:#ece4f9;line-height:1.5;white-space:pre-line}.dialog button{margin-top:15px}.result{display:block;color:#ffdf86;font-size:33px;font-weight:900;margin:0 0 4px}
+@media(max-width:530px){header{padding-block:10px}.head{padding:9px}.hud{min-width:102px;font-size:11px}.drop{height:34px}.track{height:7px}.feedback{font-size:12px}.dialog{padding:18px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;transition-duration:0ms!important}}
+</style><body><div class="world" id="world">
+<header><div class="brand"><span class="logo" aria-hidden="true">К</span>Komektap</div><div class="tools"><button class="tool" id="pause" title="Үзіліс" aria-label="Үзіліс">Ⅱ</button><button class="tool" id="full" title="Толық экран" aria-label="Толық экран">⛶</button></div></header><p id="grade-mode" style="margin:0 auto 8px;padding:5px 12px;border-radius:10px;background:#132b39;color:#fff2cd;font-size:13px;text-align:center" role="status"></p>
+<main id="game"><div class="head"><div><p class="stage" id="stage"></p><h1>Сөз аулаушы</h1></div><section class="hud" aria-label="Ойын нәтижесі"><div>Ұсталды <strong id="caught"></strong></div><div>Қате <strong id="errors"></strong></div><div>Дәлдік <strong id="score"></strong></div><div class="track"><b id="fill"></b></div></section></div>
+<p class="prompt" id="prompt"></p><section class="field" id="field" aria-label="Сөз аулау алаңы"><div class="lanes" id="lanes"></div><div class="layer"><div class="catchline"></div><div class="basket" id="basket"></div><div id="drops"></div></div></section>
+<div class="bottom"><button class="arrow" id="prev" aria-label="Солға">←</button><p class="feedback" id="feedback" role="status"></p><button class="arrow" id="right" aria-label="Оңға">→</button></div></main>
+<div class="overlay" id="overlay"><section class="dialog" role="dialog" aria-modal="true" aria-labelledby="title"><span id="badge" class="result"></span><h2 id="title"></h2><p id="detail"></p><button class="primary" id="action"></button></section></div>
+</div><script>
+"use strict";
+
+const firstGrade=(()=>{
+ const context=window.komektapAssignmentContext;
+ const key="komektap.first-result.v1."+"catch";
+ const read=()=>{try{return JSON.parse(localStorage.getItem(key));}catch{return null;}};
+ let saved=(context?context.saved:read())||null;
+ const mistakes=[];
+ const format=(correct,errors)=>new Intl.NumberFormat("kk-KZ",{maximumFractionDigits:2}).format(100*correct/(correct+errors));
+ function mode(){
+  document.getElementById("grade-mode").textContent=saved
+   ?"Жаттығу · алғашқы нәтиже: "+format(saved.correct,saved.errors)+"%"
+   :"Бағаланатын алғашқы ойын";
+ }
+ document.addEventListener("DOMContentLoaded",mode,{once:true});
+ return {
+  format,
+  error(task,given,answer,hint=""){if(!saved)mistakes.push({task,given,answer,hint});},
+  finish(correct,errors,detail){
+   const existing=saved||(context?null:read());
+   if(existing){
+    saved=existing;
+    detail.textContent="Жаттығу дәлдігі: "+format(correct,errors)+"%. Алғашқы баға: "+format(saved.correct,saved.errors)+"%.";
+   }else{
+    saved={game:"catch",correct,errors,mistakes:[...mistakes]};
+    let written=Boolean(context);
+    if(context)window.parent.postMessage({type:"komektap:first-result",token:context.token,result:saved},"*");
+    else try{localStorage.setItem(key,JSON.stringify(saved));written=true;}catch{}
+    detail.textContent=(written?"Алғашқы баға: ":"Осы беттегі баға: ")+format(correct,errors)+"%. Дұрыс: "+correct+". Қате: "+errors+".";
+   }
+   mode();
+   return saved;
+  }
+ };
+})();
+
+const rounds=[
+ {name:"Сөз таптары", items:[["Зат есімді ұста",["кітап","оқыды","биік"],"кітап"],["Сын есімді ұста",["жүгірді","мектеп","кең"],"кең"],["Етістікті ұста",["қызыл","биледі","қалам"],"биледі"]]},
+ {name:"Зат есімнің түрлері", items:[["Жалқы есімді ұста",["қала","Түркістан","өзен"],"Түркістан"],["Көпше зат есімді ұста",["таулар","дала","орман"],"таулар"],["Дерексіз зат есімді ұста",["дәптер","алма","достық"],"достық"]]},
+ {name:"Септік жалғаулары", items:[["Барыс септігіндегі сөзді ұста",["ауылда","ауылға","ауылдан"],"ауылға"],["Шығыс септігіндегі сөзді ұста",["қаладан","қалаға","қалада"],"қаладан"],["Көмектес септігіндегі сөзді ұста",["қаламға","қаламды","қаламмен"],"қаламмен"]]}
+];
+const $=id=>document.getElementById(id),basket=$("basket"),drops=$("drops");
+const motion=matchMedia("(prefers-reduced-motion: reduce)");
+const targetCount=rounds.flatMap(round=>round.items).length;
+let score=0,errors=0,level=0,question=0,lane=-1,tiles=[],phase="dialog",elapsed=0,last=0,readyAt=0;
+const brief="Себетті ← → пернелерімен немесе жолақты басып жылжыт.";
+function accuracy(){return score+errors?Math.round(100*score/(score+errors)):null;}
+function update(){
+ $("caught").textContent=score+" / "+targetCount;$("errors").textContent=errors;
+ $("score").textContent=accuracy()===null?"—":accuracy()+"%";$("fill").style.width=100*score/targetCount+"%";
+}
+function say(text,tone=""){$("feedback").textContent=text;$("feedback").dataset.tone=tone;}
+function move(next){
+ if(phase!=="fall")return;
+ lane=Math.max(0,Math.min(2,next));
+ basket.hidden=false;
+ basket.style.left=(lane+.5)*100/3+"%";
+ [...$("lanes").children].forEach((b,i)=>b.setAttribute("aria-pressed",String(i===lane)));
+}
+for(let i=0;i<3;i++){
+ const b=document.createElement("button");b.className="lane";b.type="button";b.setAttribute("aria-pressed","false");
+ b.onclick=()=>move(i);$("lanes").append(b);
+}
+$("prev").onclick=()=>move(lane<0?0:lane-1);
+$("right").onclick=()=>move(lane<0?2:lane+1);
+document.addEventListener("keydown",e=>{
+ if(phase!=="fall"||!["ArrowLeft","ArrowRight"].includes(e.key))return;
+ e.preventDefault();(e.key==="ArrowLeft"?$("prev"):$("right")).click();
+});
+function wave(first=true){
+ elapsed=0;lane=-1;basket.hidden=true;basket.style.left="50%";
+ const round=rounds[level],item=round.items[question];
+ $("stage").textContent=(level+1)+" / "+rounds.length+" КЕЗЕҢ · "+round.name;
+ $("prompt").textContent=item[0];
+ tiles=item[1].map((word,i)=>{
+  const chip=document.createElement("span");chip.className="drop";chip.textContent=word;
+  chip.style.left=((i+.5)*100/3-14)+"%";
+  const button=$("lanes").children[i];
+  button.setAttribute("aria-label",(i+1)+"-жолақ: "+word);button.setAttribute("aria-pressed","false");
+  return chip;
+ });
+ drops.replaceChildren(...tiles);
+ phase="fall";
+ if(first)say(brief);
+ position();
+}
+function position(){
+ const length=Math.max(0,$("field").clientHeight-91),travel=motion.matches?8800:6500-level*800;
+ const y=elapsed/travel*length;
+ for(const tile of tiles)tile.style.transform="translateY("+y+"px)";
+ return elapsed>=travel;
+}
+function finishFall(now){
+ const item=rounds[level].items[question], caught=tiles[lane]?.textContent;
+ phase="feedback";readyAt=now+840;
+ if(!caught){say("Сөзді өткізіп алдың. Себетті сөздің астына апар.");return;}
+ if(caught!==item[2]){firstGrade.error(item[0],caught,item[2]);errors++;basket.classList.add("bad");say("«"+caught+"» бұл тапсырмаға сәйкес келмейді. Қайта байқап көр.","bad");update();return;}
+ score++;basket.classList.add("good");
+ const spark=document.createElement("span");spark.textContent="✦";spark.className="spark";spark.style.left=basket.style.left;spark.addEventListener("animationend",()=>spark.remove(),{once:true});basket.parentElement.append(spark);
+ say("Дұрыс! «"+caught+"» сөзін ұстадың.","good");question++;update();
+}
+function tick(now){
+ const dt=last?Math.min(55,now-last):0;last=now;
+ if(phase==="fall"&&!document.hidden){elapsed+=dt;if(position())finishFall(now);}
+ else if(phase==="feedback"&&now>=readyAt){
+  basket.classList.remove("good","bad");
+  if(question===rounds[level].items.length)endLevel();else wave(false);
+ }
+ requestAnimationFrame(tick);
+}
+function dialog(title,detail,action,run,badge=""){
+ phase="dialog";$("title").textContent=title;$("detail").textContent=detail;$("badge").textContent=badge;$("badge").hidden=!badge;
+ $("action").textContent=action;$("action").onclick=()=>{$("overlay").hidden=true;$("game").inert=false;document.querySelector(".tools").inert=false;run();$("lanes").children[1].focus({preventScroll:true});};
+ $("overlay").hidden=false;$("game").inert=true;document.querySelector(".tools").inert=true;$("action").focus();
+}
+function endLevel(){
+ const final=level===rounds.length-1;
+ const details="Дұрыс ұсталған сөз: "+score+"\nҚате ұсталған сөз: "+errors+"\nДәлдік = дұрыс / (дұрыс + қате) × 100.";
+ dialog(final?"Ойын аяқталды!":"Кезең аяқталды!",details,final?"Қайта ойнау":"Келесі кезең →",()=>{
+  if(final){score=0;errors=0;level=0;update();}else level++;
+  question=0;wave();
+ },accuracy()+"%");
+ if(final){const saved=firstGrade.finish(score,errors,$("detail"));$("badge").textContent=firstGrade.format(saved.correct,saved.errors)+"%";}
+}
+$("pause").onclick=()=>{
+ if(phase!=="fall")return;
+ dialog("Үзіліс","Дайын болғанда ойынды жалғастыр.","Жалғастыру",()=>{phase="fall";});
+};
+$("overlay").onkeydown=e=>{if(e.key==="Tab"){e.preventDefault();$("action").focus();}};
+$("full").hidden=!document.fullscreenEnabled;
+$("full").onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await $("world").requestFullscreen();}catch{say("Толық экран ашылмады.");}};
+update();$("prompt").textContent="Тапсырмаға сай сөзді ұста";
+dialog("Сөз аулаушы",brief+"\nДұрыс сөзді ұста. Қате сөз дәлдікке әсер етеді, ал өткізіп алу кезінде сол тапсырма қайталанады.","Ойынды бастау",()=>wave());
+requestAnimationFrame(tick);
+</script></body></html>

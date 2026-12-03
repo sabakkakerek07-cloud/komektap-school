@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="kk"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Сөз құрастыр · Komektap</title>
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:#181e32;color:#fff5dc;font:16px "Segoe UI",sans-serif;color-scheme:dark}button{font:inherit;color:inherit;cursor:pointer}button:focus-visible{outline:3px solid #ffe495;outline-offset:4px}
+.world{position:relative;isolation:isolate;min-height:100svh;display:flex;flex-direction:column;background:#282637}.world:before{position:absolute;content:"";inset:0;z-index:-1;background:linear-gradient(#19172a92,#21192b5c 50%,#231a2cd9),url("./art/magnet.jpg") center/cover}
+header{display:flex;align-items:center;justify-content:space-between;padding:15px clamp(12px,4vw,52px);gap:8px}.brand{display:flex;align-items:center;gap:9px;font-weight:900;font-size:19px}.logo{background:#ffdd8b;color:#352933;padding:4px 11px;border-radius:11px;box-shadow:0 4px #a67542;font-size:24px}.tool{width:42px;height:41px;background:#2b3049;border:1px solid #a499b7;border-radius:10px;font-size:21px}
+main{width:min(830px,calc(100% - 24px));margin:auto;display:grid;gap:14px;padding:0 0 24px}.head{display:flex;align-items:center;justify-content:space-between;gap:14px;background:linear-gradient(125deg,#2d2c46f2,#3c2f3deb);border:1px solid #dbbb9caa;border-radius:19px;padding:14px clamp(12px,3vw,25px);box-shadow:0 9px 22px #130e23ae}
+h1,h2,p{margin:0}h1{font-size:clamp(24px,4.6vw,43px);line-height:1.12}.stage{font-weight:900;font-size:12px;color:#ffdb94;margin-bottom:5px}
+.hud{min-width:140px;display:grid;gap:5px;font-size:13px}.hud div{display:flex;justify-content:space-between;gap:8px}.hud strong{color:#a6ffe4}.track{height:8px;background:#15152a;border-radius:9px;overflow:hidden}.track b{display:block;height:100%;background:linear-gradient(90deg,#72e4d1,#ffe6a3);transition:width .3s}
+.forge{background:radial-gradient(ellipse at 50% 48%,#72464ad4,#332a3af2 68%);border:2px solid #cba27e;border-radius:24px;padding:clamp(13px,4vw,26px);box-shadow:inset 0 0 0 5px #e2a96d20,0 8px #563633,0 16px 26px #0006;text-align:center}
+.forge h2{font-size:clamp(17px,3vw,24px)}.prompt{color:#ffe7b2;margin:7px 0 13px}.assembly{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:9px;margin:12px auto 18px;min-height:57px}
+.root,.slot,.tile{min-height:49px;min-width:clamp(69px,15vw,123px);padding:6px 10px;border-radius:10px;font-weight:900;font-size:clamp(16px,3vw,23px);display:inline-grid;place-items:center}.root{background:linear-gradient(#a3f0dc,#68bbb4);color:#153635;border:2px solid #d8fbdb;box-shadow:0 4px #4f7a75}.slot{border:2px dashed #ffd38cb5;background:#241e33;color:#ffdd9d}.slot.filled{background:#f0d38b;color:#3b2a30;border:2px solid #ffecb4;box-shadow:0 4px #a97847}.slot:disabled{opacity:.86;cursor:default}
+.plus{font-size:22px;color:#ffda9d}.rack{display:flex;flex-wrap:wrap;justify-content:center;gap:9px;min-height:50px}.tile{background:linear-gradient(#fff0bb,#eec78b);color:#3b2a30;border:1px solid #ffe9af;box-shadow:0 4px #a46c46}.tile:not(:disabled):hover{translate:0 -2px}.tile:disabled{opacity:.48;cursor:default}
+.actions{display:flex;justify-content:center;gap:8px;margin-top:16px}.primary,.secondary{min-height:43px;padding:8px 16px;border-radius:11px;font-weight:850}.primary{background:#ffdb86;color:#332836;border:1px solid #fff0b5;box-shadow:0 4px #a57542}.secondary{background:#332e47;border:1px solid #c9aad0}.actions button:disabled{opacity:.48;cursor:default}
+.feedback{min-height:42px;text-align:center;background:#242840ee;border:1px solid #ba9cb6a0;border-radius:12px;padding:8px 13px;font-size:14px}.feedback[data-tone=bad]{color:#ffd1ad}.feedback[data-tone=good]{color:#bbffd8}.forge.good .root,.forge.good .slot{animation:glow .65s both}.forge.bad .assembly{animation:shake .3s both}
+@keyframes glow{50%{translate:0 -6px;box-shadow:0 0 25px #ffee91}}@keyframes shake{25%,75%{translate:-6px}50%{translate:6px}}
+.overlay{position:fixed;inset:0;display:grid;place-items:center;padding:15px;background:#15142bc1;backdrop-filter:blur(4px);z-index:2}.dialog{width:min(435px,100%);text-align:center;background:linear-gradient(145deg,#4b374d,#282643);border:2px solid #c9a86d;border-radius:23px;padding:24px;box-shadow:0 15px 60px #000a}.dialog p{margin:11px 0 17px;line-height:1.55}.badge{display:block;color:#ffdb86;font-size:30px;margin-bottom:5px}
+@media(max-width:520px){header{padding-block:10px}.head{gap:7px;padding:11px}.hud{min-width:103px;font-size:11px}.stage{font-size:10px}.assembly,.rack{gap:6px}.root,.slot,.tile{min-height:42px;padding:4px 7px}.feedback{font-size:12px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;transition-duration:0ms!important}}
+</style>
+<body><div class="world" id="world">
+<header><div class="brand"><span class="logo" aria-hidden="true">К</span>Komektap</div><div class="tools"><button class="tool" id="full" aria-label="Толық экран" title="Толық экран">⛶</button></div></header>
+<p id="grade-mode" style="margin:0 auto 8px;padding:5px 12px;border-radius:10px;background:#28243c;color:#fff2cd;font-size:13px;text-align:center" role="status"></p>
+<main id="game">
+ <section class="head"><div><p class="stage" id="stage"></p><h1>Сөз құрастыр</h1></div><div class="hud"><div>Құрастырылды <strong id="count"></strong></div><div>Қате <strong id="errors"></strong></div><div>Дәлдік <strong id="accuracy"></strong></div><div class="track" id="progress" role="progressbar" aria-label="Құрастырылған сөздер"><b></b></div></div></section>
+ <section class="forge" id="forge"><h2 id="question"></h2><p class="prompt" id="prompt"></p><div class="assembly" id="assembly" aria-label="Сөз бөліктері"></div><div class="rack" id="rack" aria-label="Қосымшалар"></div><div class="actions"><button class="secondary" id="reset">Тазалау</button><button class="primary" id="check">Тексеру</button></div></section>
+ <p class="feedback" id="feedback" role="status"></p>
+</main>
+<div class="overlay" id="overlay" hidden><section class="dialog" role="dialog" aria-modal="true" aria-labelledby="result"><strong class="badge" id="badge" aria-hidden="true"></strong><h2 id="result"></h2><p id="detail"></p><button class="primary" id="next"></button></section></div>
+</div><script>
+"use strict";
+const firstGrade=(()=>{
+ const context=window.komektapAssignmentContext;
+ const key="komektap.first-result.v1."+"build";
+ const read=()=>{try{return JSON.parse(localStorage.getItem(key));}catch{return null;}};
+ let saved=(context?context.saved:read())||null;
+ const mistakes=[];
+ const format=(correct,errors)=>new Intl.NumberFormat("kk-KZ",{maximumFractionDigits:2}).format(100*correct/(correct+errors));
+ function mode(){
+  document.getElementById("grade-mode").textContent=saved
+   ?"Жаттығу · алғашқы нәтиже: "+format(saved.correct,saved.errors)+"%"
+   :"Бағаланатын алғашқы ойын";
+ }
+ document.addEventListener("DOMContentLoaded",mode,{once:true});
+ return {
+  format,
+  error(task,given,answer,hint=""){if(!saved)mistakes.push({task,given,answer,hint});},
+  finish(correct,errors,detail){
+   const existing=saved||(context?null:read());
+   if(existing){
+    saved=existing;
+    detail.textContent="Жаттығу дәлдігі: "+format(correct,errors)+"%. Алғашқы баға: "+format(saved.correct,saved.errors)+"%.";
+   }else{
+    saved={game:"build",correct,errors,mistakes:[...mistakes]};
+    let written=Boolean(context);
+    if(context)window.parent.postMessage({type:"komektap:first-result",token:context.token,result:saved},"*");
+    else try{localStorage.setItem(key,JSON.stringify(saved));written=true;}catch{}
+    detail.textContent=(written?"Алғашқы баға: ":"Осы беттегі баға: ")+format(correct,errors)+"%. Дұрыс: "+correct+". Қате: "+errors+".";
+   }
+   mode();
+   return saved;
+  }
+ };
+})();
+
+
+const stages=[
+ {name:"Көптік жалғауы",items:[
+  {root:"кітап",goal:"Көпше түрін құрастыр.",parts:["тар"],options:["дер","тар","лар"],hint:"Түбір қатаң п дыбысына аяқталады. Соңғы буын жуан, сондықтан -тар жалғанады."},
+  {root:"гүл",goal:"Көпше түрін құрастыр.",parts:["дер"],options:["лер","дар","дер"],hint:"Түбір л дыбысына аяқталады. Соңғы буын жіңішке, сондықтан -дер жалғанады."},
+  {root:"бала",goal:"Көпше түрін құрастыр.",parts:["лар"],options:["тар","дар","лар"],hint:"Түбір дауысты дыбысқа аяқталады. Соңғы буын жуан, сондықтан -лар жалғанады."}
+ ]},
+ {name:"Септік жалғауы",items:[
+  {root:"мектеп",goal:"Барыс септігіне қой. «Қайда?»",parts:["ке"],options:["ге","те","ке"],hint:"Түбір қатаң п дыбысына аяқталады. Жіңішке нұсқа — -ке."},
+  {root:"ауыл",goal:"Шығыс септігіне қой. «Қайдан?»",parts:["дан"],options:["дан","ға","тан"],hint:"Түбір л дыбысына аяқталады. Шығыс септігінің жуан нұсқасы — -дан."},
+  {root:"дос",goal:"Көмектес септігіне қой. «Кіммен?»",parts:["пен"],options:["мен","бен","пен"],hint:"Түбір қатаң с дыбысына аяқталады, сондықтан -пен жалғанады."}
+ ]},
+ {name:"Жұрнақ пен жалғау",items:[
+  {root:"жұмыс",goal:"Мамандықты білдіретін зат есім жаса.",parts:["шы"],options:["тар","шы","қа"],hint:"-шы жұрнағы іс иесін білдіреді: жұмысшы."},
+  {root:"дос",goal:"Адамдар арасындағы жақын қатынастың атауын жаса.",parts:["тық"],options:["тық","тар","тан"],hint:"-тық жұрнағы ұғымның атауын жасайды: достық."},
+  {root:"ән",goal:"Ән айтатын бірнеше адамды білдіретін сөз жаса.",parts:["ші","лер"],options:["дер","лер","шы","ші"],hint:"Әуелі -ші арқылы «әнші» сөзін жаса, кейін дауыстыдан соң -лер жалға."}
+ ]}
+];
+const $=id=>document.getElementById(id);
+const forge=$("forge"), rack=$("rack"), assembly=$("assembly"), motion=matchMedia("(prefers-reduced-motion: reduce)");
+const target=stages.reduce((count,stage)=>count+stage.items.length,0);
+let stage=0,index=0,correct=0,errors=0,chosen=[],locked=false;
+const current=()=>stages[stage].items[index];
+const displayScore=()=>correct+errors?firstGrade.format(correct,errors)+"%":"—";
+function say(text,tone=""){$("feedback").textContent=text;$("feedback").dataset.tone=tone;}
+function stats(){
+ $("count").textContent=correct+" / "+target;$("errors").textContent=errors;$("accuracy").textContent=displayScore();
+ $("progress").setAttribute("aria-valuemin","0");$("progress").setAttribute("aria-valuemax",target);$("progress").setAttribute("aria-valuenow",correct);
+ $("progress").firstElementChild.style.width=100*correct/target+"%";
+}
+function buildButton(text,kind,handler){
+ const button=document.createElement("button");button.type="button";button.className=kind;button.textContent=text;button.onclick=handler;return button;
+}
+function paint(){
+ const item=current(), root=document.createElement("span");root.className="root";root.textContent=item.root;assembly.replaceChildren(root);
+ item.parts.forEach((_,i)=>{
+  const plus=document.createElement("span");plus.className="plus";plus.textContent="+";plus.setAttribute("aria-hidden","true");
+  const part=chosen[i];
+  const b=buildButton(part===undefined?"＋":"-"+item.options[part],"slot"+(part===undefined?"":" filled"),()=>{
+   if(locked)return;
+   chosen.splice(i,1);paint();rack.children[part]?.focus();
+  });
+  b.disabled=locked||part===undefined;b.setAttribute("aria-label",(i+1)+"-бөлік"+(part===undefined?", бос":": -"+item.options[part]+", алып тастау"));assembly.append(plus,b);
+ });
+ rack.replaceChildren(...item.options.map((part,i)=>{
+  const b=buildButton("-"+part,"tile",()=>{
+   if(locked||chosen.includes(i)||chosen.length>=item.parts.length)return;
+   chosen.push(i);paint();(chosen.length===item.parts.length?$("check"):[...rack.children].find(node=>!node.disabled))?.focus({preventScroll:true});
+  });
+  b.disabled=locked||chosen.includes(i)||chosen.length>=item.parts.length;return b;
+ }));
+ $("check").disabled=locked||chosen.length!==item.parts.length;$("reset").disabled=locked||!chosen.length;
+}
+function render(){
+ const item=current();
+ $("stage").textContent=(stage+1)+" / "+stages.length+" КЕЗЕҢ · "+stages[stage].name;
+ $("question").textContent=item.goal;$("prompt").textContent="Түбір: "+item.root;
+ chosen=[];locked=false;forge.classList.remove("bad","good");paint();stats();
+ say("Қосымшаны таңда. Бірнеше бөлік болса, оларды ретімен қой.");
+}
+$("reset").onclick=()=>{if(locked)return;chosen=[];paint();rack.querySelector("button")?.focus();};
+$("check").onclick=()=>{
+ if(locked||chosen.length!==current().parts.length)return;
+ const item=current(), parts=chosen.map(i=>item.options[i]);
+ const answer=item.root+item.parts.join(""), attempted=item.root+parts.join("");
+ locked=true;paint();
+ if(!parts.every((part,i)=>part===item.parts[i])){
+  errors++;firstGrade.error(item.goal+" Түбір: "+item.root,attempted,answer,item.hint);
+  stats();forge.classList.add("bad");say(item.hint,"bad");
+  setTimeout(()=>{locked=false;chosen=[];forge.classList.remove("bad");paint();rack.querySelector("button")?.focus({preventScroll:true});},motion.matches?0:490);
+  return;
+ }
+ correct++;stats();forge.classList.add("good");say("Дұрыс! "+answer,"good");
+ setTimeout(()=>{
+  if(index+1===stages[stage].items.length)finishStage();
+  else{index++;render();say("Алдыңғы сөз дұрыс: "+answer+". Келесі сөзді құрастыр.","good");rack.querySelector("button")?.focus({preventScroll:true});}
+ },motion.matches?0:820);
+};
+function finishStage(){
+ const final=stage===stages.length-1;
+ $("badge").textContent="★".repeat(stage+1);
+ $("result").textContent=final?"Шеберхана тапсырмасы аяқталды!":"Кезең аяқталды!";
+ $("detail").textContent=stages[stage].name+" · "+displayScore();
+ if(final)firstGrade.finish(correct,errors,$("detail"));
+ $("next").textContent=final?"Қайта ойнау":"Келесі кезең →";
+ $("overlay").hidden=false;$("game").inert=true;document.querySelector(".tools").inert=true;$("next").focus();
+}
+$("next").onclick=()=>{
+ if(stage===stages.length-1){stage=0;correct=0;errors=0;}else stage++;
+ index=0;$("overlay").hidden=true;$("game").inert=false;document.querySelector(".tools").inert=false;render();rack.querySelector("button")?.focus();
+};
+$("overlay").onkeydown=e=>{if(e.key==="Tab"){e.preventDefault();$("next").focus();}};
+$("full").hidden=!document.fullscreenEnabled;
+$("full").onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await $("world").requestFullscreen();}catch{say("Толық экран ашылмады.");}};
+render();
+</script></body></html>

@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="kk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Сөздерді сұрыпта · Komektap</title>
+<style>
+*{box-sizing:border-box} [hidden]{display:none!important}
+:root{font-family:"Trebuchet MS","Segoe UI",sans-serif;color:#fff8e8;background:#122e32;color-scheme:dark}
+body{margin:0;min-height:100svh}button{font:inherit;color:inherit;cursor:pointer}button:focus-visible{outline:3px solid white;outline-offset:5px}
+.world{position:relative;isolation:isolate;min-height:100svh;display:flex;flex-direction:column;overflow:hidden;background:linear-gradient(#077691,#8bcdb0 57%,#3c7457 57%,#234a39)}
+.world::before,.world::after{content:"";position:absolute;inset:0;z-index:-2;pointer-events:none}
+.world::before{background:center 60%/cover no-repeat url("./art/sort.jpg")}
+.world::after{z-index:-1;background:linear-gradient(180deg,#081e34a8 0%,#0b1e3e05 37%,#06252530 63%,#031d20df 100%)}
+.top{width:min(1390px,100%);margin:auto auto 0;display:flex;justify-content:space-between;align-items:center;padding:24px clamp(14px,4vw,56px);gap:12px}
+.brand{display:flex;gap:11px;align-items:center;font-size:19px;font-weight:900;letter-spacing:.02em}.logo{display:grid;place-items:center;width:42px;height:42px;border-radius:13px;background:#e9ff85;color:#143328;font-size:27px;box-shadow:0 4px #8dae45}
+.tools{display:flex;gap:8px}.tool{background:#122b36d9;border:1px solid #ffffff65;border-radius:13px;width:43px;height:43px;font-size:21px}.tool:hover{background:#2b5653}
+.shell{width:min(940px,calc(100% - 32px));margin:0 auto;flex:1;display:grid;align-content:center;padding:10px 0 22px;gap:18px}
+.head{background:linear-gradient(140deg,#173c3ef5,#102d3aef);border:1px solid #bdffe476;border-radius:25px;padding:19px clamp(16px,4vw,32px);box-shadow:0 8px 22px #071a3a56;display:grid;grid-template-columns:1fr minmax(150px,32%);gap:14px}
+h1,h2,p{margin:0}h1{font-size:clamp(25px,4vw,43px);line-height:1.05;letter-spacing:-.035em}.stage{font-size:12px;font-weight:900;letter-spacing:.1em;color:#eaff93;margin-bottom:8px}.instruction{font-size:clamp(13px,2vw,17px);margin-top:9px;color:#e5f8ef}
+.hud{align-self:center}.hud-label{display:flex;justify-content:space-between;font-size:13px;margin-bottom:8px;font-weight:800}.meter{height:11px;border-radius:12px;background:#061f25;border:1px solid #ffffff4d;overflow:hidden}.meter b{display:block;width:0;height:100%;border-radius:10px;background:linear-gradient(90deg,#e0fb72,#7afabd);transition:width .35s}.stars{color:#ffdb7d;font-size:16px;margin-top:8px;display:block}
+.arena{display:grid;gap:27px;padding:0 clamp(0px,2vw,24px);touch-action:pan-y}.board{position:relative;background:linear-gradient(160deg,#11343de8,#10242fd9);border:2px solid #f4e9c886;border-radius:24px;padding:13px 14px 17px;box-shadow:0 8px #102b39,0 14px 30px #06152172}
+.board h2{text-align:center;font-size:14px;letter-spacing:.04em;margin-bottom:13px;color:#fff1c0}
+.rack{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;max-width:640px;margin:auto}
+.slot{min-width:0;height:56px;background:#061e2b70;border:1px dashed #ffffe64d;border-radius:14px}
+.card{width:100%;height:100%;touch-action:none;user-select:none;position:relative;border:1px solid #ffdc9c;border-radius:13px;background:linear-gradient(150deg,#fff1c4,#ffd991);color:#3b251c;font-size:clamp(15px,2.5vw,22px);font-weight:900;box-shadow:0 4px #b9834d,0 8px 12px #0004;transition:transform .16s;display:flex;justify-content:center;align-items:center;padding:0 3px}
+.card:hover{transform:translateY(-3px)}.card[aria-pressed=true]{outline:3px solid #caff79;outline-offset:2px;transform:translateY(-3px)}.card.moving{opacity:.2}
+.ghost{position:fixed;z-index:10;pointer-events:none;margin:0;rotate:-7deg;box-shadow:0 14px 25px #1122269e;transition:none}.ghost.fly{transition:left .29s cubic-bezier(.25,.8,.33,1),top .29s cubic-bezier(.25,.8,.33,1),scale .29s,opacity .29s,rotate .29s}
+.boxes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(12px,5vw,52px);max-width:720px;width:100%;margin:auto;perspective:900px;padding:8px 0 13px}
+.box{--rim:#dfc4ff;--front:#8151ca;--edge:#4d2c83;--back:#412370;position:relative;isolation:isolate;min-width:0;padding:0;border:0;background:none;text-align:center;min-height:145px;display:grid;grid-template-rows:45px 1fr;filter:drop-shadow(0 12px 10px #061c2577);transition:transform .2s}
+.box:nth-child(2){--rim:#8ff6d6;--front:#14867d;--edge:#075951;--back:#063c45}
+.mouth{align-self:end;height:49px;margin:0 9px -8px;background:linear-gradient(180deg,var(--edge),#12242b);border:7px solid var(--rim);border-radius:14px 14px 7px 7px;transform:rotateX(43deg);box-shadow:inset 0 7px var(--back)}
+.face{position:relative;border:3px solid var(--rim);border-top-width:5px;border-radius:11px 11px 21px 21px;background:linear-gradient(145deg,#ffffff26,#0002),var(--front);box-shadow:0 9px var(--edge),inset 0 0 0 4px #ffffff17;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:8px 3px}
+.face:before,.face:after{content:"◆";position:absolute;color:var(--rim);opacity:.65;bottom:8px;font-size:12px}.face:before{left:9px}.face:after{right:9px}
+.box-symbol{font-size:19px;color:var(--rim)}.box-name{font-size:clamp(15px,2.8vw,25px);font-weight:900;text-shadow:0 2px var(--edge)}.box-count{color:#fff9;font-size:11px}
+.box.target,.box:hover{transform:translateY(-5px) scale(1.025)}.box.target .face{outline:3px solid #ffe48b;outline-offset:2px}.box.correct{animation:pop .42s ease}.box.wrong{animation:shake .38s ease}
+@keyframes pop{40%{transform:translateY(-9px) scale(1.08)}}@keyframes shake{25%,75%{transform:translateX(-7px)}50%{transform:translateX(7px)}}
+.feedback{min-height:44px;display:grid;place-items:center;text-align:center;margin:auto;width:min(100%,590px);padding:8px 14px;border-radius:12px;color:#f3f8e1;background:#0c292ee8;font-size:clamp(12px,2vw,15px);border:1px solid #ffffff4d}
+.feedback[data-tone=right]{color:#dcffa0}.feedback[data-tone=wrong]{color:#ffdb9b}
+.particle{position:fixed;z-index:11;pointer-events:none;color:#fbffad;font-size:23px;animation:burst .65s ease-out forwards}@keyframes burst{to{transform:translate(var(--dx),var(--dy)) rotate(150deg) scale(.3);opacity:0}}
+.overlay{position:absolute;z-index:12;inset:0;background:#062333b5;display:grid;place-items:center;padding:18px;backdrop-filter:blur(5px)}
+.dialog{width:min(460px,100%);background:linear-gradient(150deg,#254e4a,#0e2d3d);border:2px solid #ccf8b28f;border-radius:28px;text-align:center;padding:29px;box-shadow:0 19px 70px #07192ebf}
+.dialog h2{font-size:clamp(23px,4vw,35px);margin:5px 0 9px}.dialog p{line-height:1.5;color:#ecf9e2}.badge{font-size:43px;color:#ffe984;display:block;line-height:1.15}
+.primary{margin-top:21px;padding:12px 21px;border-radius:14px;border:1px solid #f4ffc2;background:#eaff87;color:#17332d;font-weight:900;box-shadow:0 5px #82a646}.primary:hover{background:#f9ffc2}
+@media(max-width:520px){.top{padding-block:15px}.shell{gap:12px}.head{grid-template-columns:1fr;padding:14px;border-radius:18px}.hud{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px 9px}.hud-label{grid-column:1/-1;margin:0}.stars{margin:0}.arena{gap:15px}.rack{gap:7px}.slot{height:46px}.board{padding:10px}.boxes{padding-bottom:6px}.box{min-height:113px;grid-template-rows:34px 1fr}.mouth{height:33px}.face{padding-block:6px}.feedback{min-height:36px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01s!important;transition-duration:.01s!important}}
+</style>
+</head>
+<body>
+<main class="world" id="world">
+<header class="top">
+ <div class="brand"><span class="logo" aria-hidden="true">К</span>Komektap</div>
+ <div class="tools">
+  <button class="tool" id="sound" type="button" title="Дыбыс" aria-label="Дыбыс" aria-pressed="false">♫</button>
+  <button class="tool" id="fullscreen" type="button" title="Толық экран" aria-label="Толық экран">⛶</button>
+ </div>
+</header><p id="grade-mode" style="margin:0 auto 8px;padding:5px 12px;border-radius:10px;background:#132b39;color:#fff2cd;font-size:13px;text-align:center" role="status"></p>
+<section class="shell" aria-labelledby="title">
+ <header class="head">
+  <div><p class="stage" id="stage"></p><h1 id="title">Сөздерді сұрыпта</h1><p class="instruction" id="instruction"></p></div>
+  <div class="hud"><div class="hud-label"><span>Жиналған карточкалар</span><span id="total"></span></div><div class="meter" id="meter" role="progressbar" aria-label="Ойын барысы"><b></b></div><span class="stars" id="stars"></span><span class="stars" id="accuracy"></span></div>
+ </header>
+ <section class="arena" aria-label="Ойын алаңы" id="arena">
+  <div class="board"><h2>Қораптарға салатын сөздер</h2><div class="rack" id="rack"></div></div>
+  <div class="boxes" id="boxes"></div>
+  <p class="feedback" id="feedback" role="status" aria-live="polite"></p>
+ </section>
+</section>
+<div class="overlay" id="overlay" hidden>
+ <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+  <span class="badge" id="badge" aria-hidden="true"></span><h2 id="dialog-title"></h2><p id="dialog-text"></p><button class="primary" id="dialog-action" type="button"></button>
+ </section>
+</div>
+</main>
+<script>
+"use strict";
+
+const firstGrade=(()=>{
+ const context=window.komektapAssignmentContext;
+ const key="komektap.first-result.v1."+"sort";
+ const read=()=>{try{return JSON.parse(localStorage.getItem(key));}catch{return null;}};
+ let saved=(context?context.saved:read())||null;
+ const mistakes=[];
+ const format=(correct,errors)=>new Intl.NumberFormat("kk-KZ",{maximumFractionDigits:2}).format(100*correct/(correct+errors));
+ function mode(){
+  document.getElementById("grade-mode").textContent=saved
+   ?"Жаттығу · алғашқы нәтиже: "+format(saved.correct,saved.errors)+"%"
+   :"Бағаланатын алғашқы ойын";
+ }
+ document.addEventListener("DOMContentLoaded",mode,{once:true});
+ return {
+  format,
+  error(task,given,answer,hint=""){if(!saved)mistakes.push({task,given,answer,hint});},
+  finish(correct,errors,detail){
+   const existing=saved||(context?null:read());
+   if(existing){
+    saved=existing;
+    detail.textContent="Жаттығу дәлдігі: "+format(correct,errors)+"%. Алғашқы баға: "+format(saved.correct,saved.errors)+"%.";
+   }else{
+    saved={game:"sort",correct,errors,mistakes:[...mistakes]};
+    let written=Boolean(context);
+    if(context)window.parent.postMessage({type:"komektap:first-result",token:context.token,result:saved},"*");
+    else try{localStorage.setItem(key,JSON.stringify(saved));written=true;}catch{}
+    detail.textContent=(written?"Алғашқы баға: ":"Осы беттегі баға: ")+format(correct,errors)+"%. Дұрыс: "+correct+". Қате: "+errors+".";
+   }
+   mode();
+   return saved;
+  }
+ };
+})();
+
+const levels = [
+ { name:"Жалқы және жалпы есім", boxes:["Жалқы есім","Жалпы есім"],
+   words:[["кітап",1,"Кез келген кітаптың жалпы атауы."],["Абай",0,"Абай — адамның есімі."],["өзен",1,"Белгілі бір өзеннің аты көрсетілмеген."],["Алматы",0,"Алматы — қаланың аты."],["мектеп",1,"Мектеп — оқу орнының жалпы атауы."],["Ертіс",0,"Ертіс — өзеннің аты."]] },
+ { name:"Деректі және дерексіз зат есім", boxes:["Деректі","Дерексіз"],
+   words:[["қуаныш",1,"Қуаныш — қолға ұстай алмайтын сезім."],["алма",0,"Алманы көруге және ұстауға болады."],["доп",0,"Допты көруге және ұстауға болады."],["достық",1,"Достық — адамдардың арасындағы қатынасты білдіретін ұғым."],["дәптер",0,"Дәптерді көруге және ұстауға болады."],["батылдық",1,"Батылдық — адамның қасиеті."]] },
+ { name:"Жекеше және көпше зат есім", boxes:["Жекеше","Көпше"],
+   words:[["құстар",1,"«-тар» жалғауы бірнеше құс екенін білдіреді."],["бала",0,"Бұл сөзде көптік жалғауы жоқ."],["қаламдар",1,"«-дар» — көптік жалғауы."],["тау",0,"Бұл сөзде көптік жалғауы жоқ."],["үйлер",1,"«-лер» — көптік жалғауы."],["гүл",0,"Бұл сөзде көптік жалғауы жоқ."]] }
+];
+const get = id => document.getElementById(id);
+const world = get("world"), rack = get("rack"), boxes = get("boxes"), arena = get("arena");
+const overlay = get("overlay"), next = get("dialog-action"), feedback = get("feedback");
+const goal = levels.reduce((sum,level) => sum + level.words.length, 0);
+const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+const hint = "Сөзді қорапқа сүйре немесе сөзді басып, қорапты таңда.";
+let level = 0, total = 0, sorted = 0, errors = 0, amounts = [], cards = [], selected = null;
+let drag = null, busy = false, sound = false, audio, clickBlockedUntil = 0;
+function say(message, tone="") {
+ feedback.textContent = message;
+ feedback.dataset.tone = tone;
+}
+function accuracy() { return total+errors ? Math.round(100*total/(total+errors))+"%" : "—"; }
+function update() {
+ get("accuracy").textContent = "Қате: "+errors+" · Дәлдік: "+accuracy();
+ get("total").textContent = total + " / " + goal;
+ get("meter").setAttribute("aria-valuemin", 0);
+ get("meter").setAttribute("aria-valuemax", goal);
+ get("meter").setAttribute("aria-valuenow", total);
+ get("meter").firstElementChild.style.width = (total / goal * 100) + "%";
+ get("stars").textContent = "★".repeat(Math.floor(total/6)) + "☆".repeat(3-Math.floor(total/6));
+ get("stars").setAttribute("aria-label", Math.floor(total/6) + " / 3 жұлдыз");
+ [...boxes.children].forEach((box,index)=>box.querySelector(".box-count").textContent = amounts[index] + " сөз");
+}
+function select(card) {
+ if (selected) selected.button.setAttribute("aria-pressed", "false");
+ selected = card;
+ if (selected) selected.button.setAttribute("aria-pressed", "true");
+}
+function render() {
+ sorted = 0;
+ amounts = [0,0];
+ select(null);
+ rack.replaceChildren();
+ boxes.replaceChildren();
+ const data = levels[level];
+ get("stage").textContent = (level+1) + " / " + levels.length + " КЕЗЕҢ · " + data.name;
+ get("instruction").textContent = "Зат есімдерді тиісті қораптарға орналастыр.";
+ cards = data.words.map(([word,category,why]) => {
+  const slot = document.createElement("div");
+  slot.className = "slot";
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "card";
+  button.textContent = word;
+  button.setAttribute("aria-pressed", "false");
+  const card = {button, slot, word, category, why};
+  button.onclick = () => {
+   if (busy || performance.now() < clickBlockedUntil) return;
+   select(selected === card ? null : card);
+   say(selected ? "«" + word + "» сөзіне қорап таңда." : hint);
+  };
+  button.onpointerdown = event => beginDrag(event,card);
+  slot.append(button);
+  rack.append(slot);
+  return card;
+ });
+ data.boxes.forEach((label,index) => {
+  const box = document.createElement("button");
+  box.className = "box";
+  box.type = "button";
+  box.dataset.box = index;
+  box.setAttribute("aria-label", label + " қорабы");
+  box.innerHTML = '<span class="mouth" aria-hidden="true"></span><span class="face"><span class="box-symbol" aria-hidden="true"></span><span class="box-name"></span><span class="box-count" aria-hidden="true"></span></span>';
+  box.querySelector(".box-name").textContent = label;
+  box.querySelector(".box-symbol").textContent = index ? "✦" : "◆";
+  box.onclick = () => {
+   if (busy || performance.now() < clickBlockedUntil) return;
+   if (!selected) { say("Алдымен сөзді таңда."); return; }
+   void place(selected,box);
+  };
+  boxes.append(box);
+ });
+ update();
+ say(hint);
+}
+function makeGhost(card, rect) {
+ const ghost = document.createElement("div");
+ ghost.className = "card ghost";
+ ghost.textContent = card.word;
+ ghost.setAttribute("aria-hidden","true");
+ Object.assign(ghost.style,{width:rect.width+"px",height:rect.height+"px",left:rect.left+"px",top:rect.top+"px"});
+ world.append(ghost);
+ card.button.classList.add("moving");
+ return ghost;
+}
+function boxAt(x,y) {
+ return document.elementFromPoint(x,y)?.closest(".box") || null;
+}
+function beginDrag(event,card) {
+ if (busy || drag || event.button !== 0) return;
+ const button = card.button;
+ const rect = button.getBoundingClientRect();
+ drag = {id:event.pointerId,card,rect,x:event.clientX,y:event.clientY,ghost:null};
+ button.setPointerCapture(event.pointerId);
+ button.onpointermove = moveDrag;
+ button.onpointerup = endDrag;
+ button.onpointercancel = endDrag;
+ button.onlostpointercapture = event => { if(drag && event.pointerId===drag.id) endDrag(event); };
+}
+function moveDrag(event) {
+ if (!drag || event.pointerId !== drag.id) return;
+ const dx = event.clientX-drag.x, dy = event.clientY-drag.y;
+ if (!drag.ghost && Math.hypot(dx,dy) < 7) return;
+ if (!drag.ghost) { select(null); drag.ghost = makeGhost(drag.card,drag.rect); }
+ drag.ghost.style.left = (drag.rect.left+dx) + "px";
+ drag.ghost.style.top = (drag.rect.top+dy) + "px";
+ const target = boxAt(event.clientX,event.clientY);
+ for (const box of boxes.children) box.classList.toggle("target",box===target);
+}
+function endDrag(event) {
+ if (!drag || event.pointerId !== drag.id) return;
+ const item = drag;
+ drag = null;
+ for (const box of boxes.children) box.classList.remove("target");
+ if (!item.ghost) return;
+ clickBlockedUntil = performance.now()+350;
+ void place(item.card,event.type==="pointerup" ? boxAt(event.clientX,event.clientY) : null,item.ghost);
+}
+const delay = ms => new Promise(resolve=>setTimeout(resolve,reduced.matches ? 0 : ms));
+async function place(card,box,ghost) {
+ if (busy) return;
+ busy = true;
+ const restoreFocus = document.activeElement === card.button || boxes.contains(document.activeElement);
+ select(null);
+ ghost ||= makeGhost(card,card.button.getBoundingClientRect());
+ const index = box ? Number(box.dataset.box) : -1;
+ const correct = index === card.category;
+ const destination = correct ? box.querySelector(".mouth").getBoundingClientRect() : card.slot.getBoundingClientRect();
+ // Commit the current drag position before animating to its destination.
+ ghost.getBoundingClientRect();
+ ghost.classList.add("fly");
+ ghost.style.left = destination.left + (destination.width-ghost.offsetWidth)/2 + "px";
+ ghost.style.top = destination.top + (destination.height-ghost.offsetHeight)/2 + "px";
+ ghost.style.rotate = "0deg";
+ if (correct) {
+  ghost.style.scale = ".35";
+  ghost.style.opacity = "0";
+ } else if (box) {
+  errors++;
+  firstGrade.error(levels[level].name, card.word+" → "+box.querySelector(".box-name").textContent, card.word+" → "+levels[level].boxes[card.category], card.why);
+  update();
+  box.classList.add("wrong");
+  say("Қайта байқап көр. " + card.why,"wrong");
+  play(false);
+ } else say(hint);
+ await delay(295);
+ ghost.remove();
+ card.button.classList.remove("moving");
+ if (correct) {
+  card.button.remove();
+  card.slot.setAttribute("aria-hidden","true");
+  box.classList.add("correct");
+  sparkle(destination);
+  play(true);
+  total++;
+  sorted++;
+  amounts[index]++;
+  update();
+  say("Дұрыс! " + card.why,"right");
+ }
+ await delay(140);
+ box?.classList.remove("correct","wrong");
+ busy = false;
+ if (sorted === cards.length) showEnd();
+ else if (restoreFocus) (correct ? rack.querySelector("button") : card.button)?.focus({preventScroll:true});
+}
+function sparkle(rect) {
+ if (reduced.matches) return;
+ for (let i=0;i<9;i++) {
+  const particle = document.createElement("span");
+  particle.className = "particle";
+  particle.textContent = i%3===0 ? "◆" : "✦";
+  particle.setAttribute("aria-hidden","true");
+  const angle = (i/9)*Math.PI*2;
+  Object.assign(particle.style,{left:rect.left+rect.width/2+"px",top:rect.top+"px"});
+  particle.style.setProperty("--dx",Math.cos(angle)*(48+i*5)+"px");
+  particle.style.setProperty("--dy",Math.sin(angle)*(48+i*5)-24+"px");
+  particle.addEventListener("animationend",()=>particle.remove(),{once:true});
+  world.append(particle);
+ }
+}
+function showEnd() {
+ const final = level === levels.length-1;
+ get("badge").textContent = final ? "★★★" : "★";
+ get("dialog-title").textContent = final ? "Ойын аяқталды!" : "Кезең аяқталды!";
+ get("dialog-text").textContent = final
+  ? "Дәлдік: "+accuracy()+". Дұрыс: "+total+". Қате: "+errors+"."
+  : levels[level].name + " тақырыбындағы 6 сөз өз орнында.";
+ if(final) firstGrade.finish(total,errors,get("dialog-text"));
+ next.textContent = final ? "Қайта ойнау" : "Келесі кезең →";
+ overlay.hidden = false;
+ arena.inert = true;
+ document.querySelector(".tools").inert = true;
+ next.focus();
+}
+next.onclick = () => {
+ if (level === levels.length-1) { level=0; total=0; errors=0; }
+ else level++;
+ overlay.hidden = true;
+ arena.inert = false;
+ document.querySelector(".tools").inert = false;
+ render();
+ rack.querySelector("button")?.focus({preventScroll:true});
+};
+overlay.onkeydown = event => { if (event.key==="Tab") { event.preventDefault(); next.focus(); } };
+get("fullscreen").hidden = !document.fullscreenEnabled || !world.requestFullscreen;
+get("fullscreen").onclick = async () => {
+ try { if (document.fullscreenElement) await document.exitFullscreen(); else await world.requestFullscreen(); }
+ catch { say("Бұл браузерде толық экран ашылмады."); }
+};
+get("sound").onclick = () => {
+ if (!("AudioContext" in window)) return;
+ sound = !sound;
+ get("sound").setAttribute("aria-pressed", String(sound));
+ get("sound").textContent = sound ? "♪" : "♫";
+ if (sound) { audio ||= new AudioContext(); void audio.resume().then(()=>play(true)).catch(()=>{}); }
+};
+function play(correct) {
+ if (!sound || !audio || audio.state !== "running") return;
+ const at = audio.currentTime;
+ for (const [i,frequency] of (correct ? [523,659,784] : [294,220]).entries()) {
+  const start = at + i*.066, note = audio.createOscillator(), volume = audio.createGain();
+  note.type = "sine";
+  note.frequency.value = frequency;
+  volume.gain.setValueAtTime(.0001,start);
+  volume.gain.exponentialRampToValueAtTime(.075,start+.022);
+  volume.gain.exponentialRampToValueAtTime(.0001,start+.17);
+  note.connect(volume).connect(audio.destination);
+  note.start(start);
+  note.stop(start+.18);
+ }
+}
+render();
+</script>
+</body>
+</html>

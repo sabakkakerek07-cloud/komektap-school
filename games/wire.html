@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="kk"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Сымды жалға · Komektap</title>
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}html{color-scheme:dark}body{margin:0;background:#0b1924;color:#fff3d5;font:16px "Trebuchet MS","Segoe UI",sans-serif}button{font:inherit;color:inherit;cursor:pointer}button:focus-visible{outline:3px solid #ffea9c;outline-offset:4px}
+.world{position:relative;min-height:100svh;isolation:isolate;display:grid;grid-template-rows:auto 1fr;background:radial-gradient(at 50% 80%,#1d5360,#0b1924 70%)}.world::before{position:absolute;content:"";inset:0;z-index:-1;background:linear-gradient(#08152372,#0b1c2744 40%,#08131de6),url("./art/wire.jpg") center/cover}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:17px clamp(15px,4vw,56px);font-weight:900}.brand{display:flex;align-items:center;gap:10px}.logo{padding:5px 10px;border-radius:9px;background:#ffda81;color:#263433;box-shadow:0 3px #a87638;font-size:21px}.tools{display:flex;gap:8px}.tools button{width:43px;height:40px;background:#142e38;border:1px solid #8ec6c377;border-radius:11px;font-size:20px}.tools button:hover{background:#235262}
+main{width:min(960px,calc(100% - 24px));margin:auto;display:grid;gap:13px;padding:4px 0 26px}.head{display:flex;align-items:center;justify-content:space-between;gap:14px;background:linear-gradient(120deg,#153540f5,#112732e8);border:1px solid #6fa0a599;border-radius:20px;padding:16px 23px;box-shadow:0 6px 18px #0007}.tag{margin:0 0 5px;font-size:12px;color:#ffdc89;font-weight:900;letter-spacing:.08em}h1{margin:0;font-size:clamp(24px,4vw,40px);line-height:1.04}#instruction{margin:8px 0 0;color:#dfebe7;font-size:14px}.power{min-width:135px;display:grid;gap:6px;font-size:12px;font-weight:800}.power label{display:flex;justify-content:space-between;gap:8px}.track{height:10px;border-radius:20px;background:#08141b;border:1px solid #96bbb055;overflow:hidden}.track span{display:block;height:100%;background:linear-gradient(90deg,#60d8d0,#fce583);width:0;transition:width .3s}
+.machine{position:relative;isolation:isolate;padding:16px 18px;border:3px solid #96754d;border-radius:22px;background:repeating-linear-gradient(90deg,#97b7c20b 0 1px,transparent 1px 36px),linear-gradient(120deg,#122832f5,#0a1921f5);box-shadow:inset 0 0 0 4px #e3bb7140,0 10px #342c2d,0 18px 25px #0009}.machine::after{content:"";position:absolute;inset:6px;border-radius:14px;border:1px dashed #ecc47c42;pointer-events:none}
+.columns{display:grid;grid-template-columns:37% 37%;justify-content:space-between;gap:12px}.column{display:grid;gap:10px;min-width:0}.column h2{font-size:13px;margin:0 0 2px;color:#f1d195;text-align:center}.terminal{--wire:#6ff5dd;position:relative;min-height:60px;min-width:0;padding:7px 24px 7px 8px;touch-action:none;user-select:none;border:2px solid #a99265;border-radius:13px;background:linear-gradient(#475250,#263b40);box-shadow:0 4px #091b24,inset 0 1px #ffffff30;font-size:clamp(13px,2.4vw,20px);font-weight:900}.right .terminal{padding:7px 8px 7px 24px;background:linear-gradient(#3d4c54,#25323c)}.terminal:hover,.terminal.active,.terminal.hovered{border-color:#ffdf87;background:#365a56}.terminal.locked{border-color:var(--wire);background:#273f40;cursor:default}.terminal.error{animation:shake .35s;color:#ffe4b9;border-color:#ff976e}.socket{position:absolute;right:-10px;top:calc(50% - 10px);width:19px;height:19px;border:4px solid #c9a778;border-radius:50%;background:#101c24;box-shadow:0 0 0 2px #1a2d38}.right .socket{left:-10px;right:auto}.terminal.active .socket,.terminal.locked .socket{border-color:var(--wire);background:var(--wire);box-shadow:0 0 12px var(--wire)}
+canvas{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none}.feedback{padding:10px 14px;text-align:center;background:#102a36ee;border:1px solid #9eb4af88;border-radius:11px;margin:2px 0 0;min-height:42px;font-size:14px}.feedback[data-tone=good]{color:#a9ffcf}.feedback[data-tone=bad]{color:#ffc4a0}
+@keyframes shake{25%{translate:-5px}75%{translate:5px}}.overlay{position:fixed;inset:0;z-index:5;display:grid;place-items:center;padding:18px;background:#0b1826ad;backdrop-filter:blur(5px)}.dialog{width:min(430px,100%);padding:24px;text-align:center;border:2px solid #a59161;border-radius:22px;background:linear-gradient(145deg,#234855,#0d2738);box-shadow:0 15px 75px #000b}.dialog h2{margin:12px 0 6px;font-size:27px}.dialog p{margin:0;color:#e2ecea}.door{position:relative;width:104px;height:95px;overflow:hidden;margin:auto;border:5px solid #c7ad71;border-radius:50px 50px 8px 8px;background:radial-gradient(at 50% 95%,white,#70f0dc 34%,#2c677a 82%);box-shadow:0 0 23px #66ffe889}.door i{position:absolute;width:50%;height:100%;background:repeating-linear-gradient(90deg,#543c31 0 8px,#98724b 8px 19px);border:2px solid #e6b977;animation:slide .9s .15s both}.door i:first-child{left:0;--shift:-105%}.door i:last-child{right:0;--shift:105%}@keyframes slide{to{transform:translateX(var(--shift))}}#next{margin-top:18px;padding:12px 20px;border:1px solid #fff1b5;border-radius:12px;background:#ffda81;color:#182e34;font-weight:900;box-shadow:0 4px #ae7d44}
+@media(max-width:550px){header{padding-block:12px}main{gap:11px}.head{padding:12px;align-items:stretch;flex-direction:column;gap:8px}.power{min-width:0}.machine{padding:13px 12px}.columns{grid-template-columns:43% 43%;gap:6px}.terminal{min-height:50px}.column{gap:8px}.column h2,.feedback{font-size:12px}.socket{width:15px;height:15px;top:calc(50% - 8px);right:-8px}.right .socket{left:-8px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0ms!important;transition-duration:0ms!important}}
+</style>
+<body><div class="world" id="world">
+<header><div class="brand"><span class="logo" aria-hidden="true">К</span>Komektap</div><div class="tools"><button id="sound" title="Дыбыс" aria-label="Дыбыс" aria-pressed="false">♫</button><button id="full" title="Толық экран" aria-label="Толық экран">⛶</button></div></header><p id="grade-mode" style="margin:0 auto 8px;padding:5px 12px;border-radius:10px;background:#132b39;color:#fff2cd;font-size:13px;text-align:center" role="status"></p>
+<main id="game">
+ <section class="head"><div><p class="tag" id="stage"></p><h1>Сымды жалға</h1><p id="instruction"></p></div><div class="power"><label><span>Қақпаның қуаты</span><span id="score"></span></label><label><span>Қате</span><span id="errors"></span></label><label><span>Дәлдік</span><span id="accuracy"></span></label><div class="track" id="power" role="progressbar" aria-label="Қақпаның қуаты"><span></span></div></div></section>
+ <section class="machine" id="machine" aria-label="Сым жалғайтын тақта"><canvas id="wires" aria-hidden="true"></canvas><div class="columns"><div class="column" id="left"></div><div class="column right" id="right"></div></div></section>
+ <p class="feedback" id="feedback" role="status"></p>
+</main>
+<div class="overlay" id="overlay" hidden><section class="dialog" role="dialog" aria-modal="true" aria-labelledby="result"><div class="door" aria-hidden="true"><i></i><i></i></div><h2 id="result"></h2><p id="detail"></p><button id="next" type="button"></button></section></div>
+</div>
+<script>
+"use strict";
+
+const firstGrade=(()=>{
+ const context=window.komektapAssignmentContext;
+ const key="komektap.first-result.v1."+"wire";
+ const read=()=>{try{return JSON.parse(localStorage.getItem(key));}catch{return null;}};
+ let saved=(context?context.saved:read())||null;
+ const mistakes=[];
+ const format=(correct,errors)=>new Intl.NumberFormat("kk-KZ",{maximumFractionDigits:2}).format(100*correct/(correct+errors));
+ function mode(){
+  document.getElementById("grade-mode").textContent=saved
+   ?"Жаттығу · алғашқы нәтиже: "+format(saved.correct,saved.errors)+"%"
+   :"Бағаланатын алғашқы ойын";
+ }
+ document.addEventListener("DOMContentLoaded",mode,{once:true});
+ return {
+  format,
+  error(task,given,answer,hint=""){if(!saved)mistakes.push({task,given,answer,hint});},
+  finish(correct,errors,detail){
+   const existing=saved||(context?null:read());
+   if(existing){
+    saved=existing;
+    detail.textContent="Жаттығу дәлдігі: "+format(correct,errors)+"%. Алғашқы баға: "+format(saved.correct,saved.errors)+"%.";
+   }else{
+    saved={game:"wire",correct,errors,mistakes:[...mistakes]};
+    let written=Boolean(context);
+    if(context)window.parent.postMessage({type:"komektap:first-result",token:context.token,result:saved},"*");
+    else try{localStorage.setItem(key,JSON.stringify(saved));written=true;}catch{}
+    detail.textContent=(written?"Алғашқы баға: ":"Осы беттегі баға: ")+format(correct,errors)+"%. Дұрыс: "+correct+". Қате: "+errors+".";
+   }
+   mode();
+   return saved;
+  }
+ };
+})();
+
+const rounds = [
+ {name:"Синонимдер", task:"Мағынасы жақын сөздерді жалға.", pairs:[["батыл","ержүрек"],["әдемі","сұлу"],["жылдам","тез"],["алыс","шалғай"]]},
+ {name:"Антонимдер", task:"Мағынасы қарама-қарсы сөздерді жалға.", pairs:[["кең","тар"],["ерте","кеш"],["ауыр","жеңіл"],["биік","аласа"]]},
+ {name:"Септік жалғаулары", task:"Белгіленген сөздің септігін тап.", pairs:[["Оқушының","Ілік септік"],["Мектепке","Барыс септік"],["Қаламды","Табыс септік"],["Дәптермен","Көмектес септік"]]}
+];
+const colors=["#7af5de","#ffc76b","#d3a7ff","#92caff"];
+const $=id=>document.getElementById(id);
+const machine=$("machine"),canvas=$("wires"),ctx=canvas.getContext("2d");
+const motion=matchMedia("(prefers-reduced-motion: reduce)");
+const instructions="Сол жақтан сым тартып, оң жақтағы жұпқа жалға. Екі ұшты кезекпен басуға да болады.";
+let round=0, lastErrorCount=0, selected=null, drag=null, links=new Map(), returning=null, muted=true, audio, endTimer, suppressClick=false;
+let left=[],right=[];
+function status(message,tone=""){ $("feedback").textContent=message; $("feedback").dataset.tone=tone; }
+function correctTotal(){return rounds.slice(0,round).reduce((n,r)=>n+r.pairs.length,0)+links.size;}
+function accuracy(){const n=correctTotal();return n+lastErrorCount?Math.round(100*n/(n+lastErrorCount))+"%":"—";}
+function progress(){
+ $("errors").textContent=lastErrorCount;$("accuracy").textContent=accuracy();
+ const n=links.size,max=rounds[round].pairs.length;
+ $("score").textContent=n+" / "+max;
+ $("power").setAttribute("aria-valuemin","0");$("power").setAttribute("aria-valuemax",max);$("power").setAttribute("aria-valuenow",n);
+ $("power").firstElementChild.style.width=(100*n/max)+"%";
+}
+function endpoint(button){
+ const socket=button.querySelector(".socket").getBoundingClientRect(), rect=canvas.getBoundingClientRect();
+ return {x:socket.left+socket.width/2-rect.left,y:socket.top+socket.height/2-rect.top};
+}
+function relative(x,y){const rect=canvas.getBoundingClientRect();return {x:x-rect.left,y:y-rect.top};}
+function cable(a,b,color,energized){
+ const bend=(b.x-a.x)*.49;
+ ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.bezierCurveTo(a.x+bend,a.y+15,b.x-bend,b.y-15,b.x,b.y);
+ ctx.lineCap="round";ctx.lineWidth=9;ctx.strokeStyle="#081821";ctx.stroke();
+ ctx.shadowColor=color;ctx.shadowBlur=energized?14:5;
+ ctx.lineWidth=5;ctx.strokeStyle=color;ctx.stroke();ctx.shadowBlur=0;
+ ctx.lineWidth=1.25;ctx.strokeStyle="#ffffffa0";ctx.stroke();
+}
+function draw(){
+ const rect=canvas.getBoundingClientRect(),scale=Math.min(2,devicePixelRatio);
+ if(!rect.width||!rect.height)return;
+ const width=Math.round(rect.width*scale),height=Math.round(rect.height*scale);
+ if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
+ ctx.setTransform(scale,0,0,scale,0,0);ctx.clearRect(0,0,rect.width,rect.height);
+ for(const i of links.keys())cable(endpoint(left[i]),endpoint(right[i]),colors[i],true);
+ if(drag?.moving)cable(endpoint(left[drag.i]),drag.end,colors[drag.i],false);
+ if(returning)cable(endpoint(left[returning.i]),returning.end,"#ff916f",false);
+}
+function select(i){
+ selected=i;
+ left.forEach((b,j)=>{b.classList.toggle("active",j===i);b.setAttribute("aria-pressed",String(j===i));});
+}
+function terminal(label,i,source){
+ const b=document.createElement("button"),socket=document.createElement("span");
+ b.className="terminal";b.type="button";b.dataset.pair=i;b.style.setProperty("--wire", colors[i]);
+ b.textContent=label;socket.className="socket";socket.setAttribute("aria-hidden","true");b.append(socket);
+ if(source){
+  b.setAttribute("aria-pressed","false");
+  b.onclick=()=>{if(suppressClick||links.has(i))return;select(selected===i?null:i);status(selected===null?instructions:"«"+label+"» сөзіне сәйкес ұшты таңда.");};
+  b.onpointerdown=e=>start(e,i,b);
+ }else b.onclick=()=>{if(suppressClick||links.has(i))return;if(selected===null){status("Алдымен сол жақтағы сымның ұшын таңда.");return;}connect(selected,i);};
+ return b;
+}
+function render(){
+ clearTimeout(endTimer); links=new Map();drag=null;returning=null;selected=null;
+ const data=rounds[round];$("stage").textContent=(round+1)+" / "+rounds.length+" КЕЗЕҢ · "+data.name;
+ $("instruction").textContent=data.task;
+ left=data.pairs.map(([word],i)=>terminal(word,i,true));
+ right=data.pairs.map(([,word],i)=>terminal(word,i,false));
+ for(const [id,title,buttons] of [["left","Сымның басы",left],["right","Сымның ұшы",[2,0,3,1].map((_,j)=>right[([2,0,3,1][j]+round)%4])]]){
+  const h=document.createElement("h2");h.textContent=title;$(id).replaceChildren(h,...buttons);
+ }
+ progress();status(instructions);draw();
+}
+function availableTarget(x,y){
+ const b=document.elementFromPoint(x,y)?.closest(".right .terminal");
+ return b&&!links.has(Number(b.dataset.pair))?b:null;
+}
+function start(e,i,b){
+ if(e.button!==0||drag||links.has(i))return;
+ returning=null;drag={i,id:e.pointerId,x:e.clientX,y:e.clientY,moving:false,end:null};
+ b.setPointerCapture(e.pointerId);
+ b.onpointermove=ev=>{
+  if(!drag||ev.pointerId!==drag.id)return;
+  if(!drag.moving&&Math.hypot(ev.clientX-drag.x,ev.clientY-drag.y)<6)return;
+  if(!drag.moving){drag.moving=true;select(i);}
+  drag.end=relative(ev.clientX,ev.clientY);
+  const target=availableTarget(ev.clientX,ev.clientY);
+  right.forEach(item=>item.classList.toggle("hovered",item===target));draw();
+ };
+ b.onpointerup=b.onpointercancel=b.onlostpointercapture=ev=>{
+  if(!drag||ev.pointerId!==drag.id)return;
+  const old=drag;drag=null;right.forEach(item=>item.classList.remove("hovered"));
+  if(!old.moving)return;
+  suppressClick=true;setTimeout(()=>{suppressClick=false;},0);
+  const target=ev.type==="pointerup"?availableTarget(ev.clientX,ev.clientY):null;
+  if(target)connect(i,Number(target.dataset.pair),old.end);
+  else{snapBack(i,old.end);status("Сымды оң жақтағы бос ұшқа жеткіз.");}
+ };
+}
+function snapBack(i,from){
+ if(motion.matches){draw();return;}
+ const effect={i,end:from},started=performance.now();returning=effect;
+ function frame(time){
+  if(returning!==effect)return;
+  const p=Math.min(1,(time-started)/300),t=1-Math.pow(1-p,3),to=endpoint(left[i]);
+  effect.end={x:from.x+(to.x-from.x)*t,y:from.y+(to.y-from.y)*t};
+  if(p>=1)returning=null;draw();if(p<1)requestAnimationFrame(frame);
+ }
+ requestAnimationFrame(frame);
+}
+function connect(i,j,point){
+ if(links.has(i)||links.has(j))return;
+ if(i!==j){
+  firstGrade.error(rounds[round].name, rounds[round].pairs[i][0]+" → "+rounds[round].pairs[j][1], rounds[round].pairs[i].join(" → "));
+  lastErrorCount++;progress();const wrong=right[j];wrong.classList.remove("error");void wrong.offsetWidth;wrong.classList.add("error");
+  setTimeout(()=>wrong.classList.remove("error"),370);
+  status("Бұл ұш сәйкес келмейді. Басқа ұшты байқап көр.","bad");snapBack(i,point||endpoint(wrong));tone(false);return;
+ }
+ returning=null;links.set(i,true);select(null);
+ for(const b of [left[i],right[i]]){b.classList.add("locked");b.setAttribute("aria-disabled","true");}
+ progress();draw();tone(true);status("Дұрыс! «"+rounds[round].pairs[i].join("» ↔ «")+"» жалғанды.","good");
+ if(links.size===left.length)endTimer=setTimeout(finish,motion.matches?0:550);
+ else left.find((_,j)=>!links.has(j))?.focus({preventScroll:true});
+}
+function finish(){
+ const last=round===rounds.length-1;
+ $("result").textContent=last?"Үш қақпа да ашылды!":"Қақпа ашылды!";
+ $("detail").textContent=last?"Дәлдік: "+accuracy()+". Дұрыс жалғау: "+correctTotal()+". Қате жалғау: "+lastErrorCount+".":"Тізбек толық жиналды. Келесі қақпаға өт.";
+ if(last) firstGrade.finish(correctTotal(),lastErrorCount,$("detail"));
+ $("next").textContent=last?"Қайта ойнау":"Келесі кезең →";
+ $("overlay").hidden=false;$("game").inert=true;document.querySelector(".tools").inert=true;$("next").focus();
+}
+$("next").onclick=()=>{
+ if(round===rounds.length-1){round=0;lastErrorCount=0;}else round++;
+ $("overlay").hidden=true;$("game").inert=false;document.querySelector(".tools").inert=false;render();left[0].focus({preventScroll:true});
+};
+$("overlay").onkeydown=e=>{if(e.key==="Tab"){e.preventDefault();$("next").focus();}};
+$("full").hidden=!document.fullscreenEnabled;
+$("full").onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await $("world").requestFullscreen();}catch{status("Толық экран ашылмады.");}};
+$("sound").onclick=()=>{if(!window.AudioContext)return;muted=!muted;$("sound").setAttribute("aria-pressed",String(!muted));$("sound").textContent=muted?"♫":"♪";if(!muted){audio ||= new AudioContext();void audio.resume().then(()=>tone(true)).catch(()=>{});}};
+function tone(correct){
+ if(muted||audio?.state!=="running")return;
+ (correct?[494,659,880]:[250,195]).forEach((freq,i)=>{
+  const n=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+i*.066;
+  n.type="sine";n.frequency.value=freq;g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(.08,t+.018);g.gain.exponentialRampToValueAtTime(.001,t+.13);
+  n.connect(g).connect(audio.destination);n.start(t);n.stop(t+.14);
+ });
+}
+new ResizeObserver(draw).observe(machine);
+render();
+</script>
+</body></html>

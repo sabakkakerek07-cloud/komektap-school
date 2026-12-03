@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="kk"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Құпия бөлме · Komektap</title>
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:#14182a;color:#fff4db;font:16px "Segoe UI",sans-serif;color-scheme:dark}button{font:inherit;cursor:pointer;color:inherit}button:focus-visible{outline:3px solid #ffdc95;outline-offset:4px}
+.world{min-height:100svh;display:flex;flex-direction:column;position:relative;isolation:isolate;background:#1a2337}.world:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(#101a32a0,#161c3059,#15162bd9),url("./art/room.jpg") center/cover}
+header{display:flex;justify-content:space-between;align-items:center;padding:15px clamp(12px,4vw,52px)}.brand{display:flex;align-items:center;gap:9px;font-size:19px;font-weight:900}.logo{background:#ffda8a;color:#302835;padding:4px 10px;border-radius:10px;box-shadow:0 4px #a37542;font-size:23px}.tool{width:41px;height:40px;background:#293248;border:1px solid #a3a3c0;border-radius:10px;font-size:20px}
+main{width:min(820px,calc(100% - 24px));margin:auto;display:grid;gap:11px;padding-bottom:17px}
+.head{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:13px 18px;background:linear-gradient(125deg,#25374bef,#2c2a42f5);border:1px solid #b3b6c890;border-radius:16px;box-shadow:0 7px 20px #14102988}
+h1,h2,p{margin:0}h1{font-size:clamp(25px,4.7vw,42px);line-height:1.08}.stage{font-size:12px;color:#ffdd93;font-weight:800;margin-bottom:4px}.hud{min-width:130px;display:grid;gap:4px;font-size:13px}.hud div{display:flex;justify-content:space-between;gap:10px}.hud b{color:#99f6dc}
+.riddle{background:#16283feb;border:1px solid #abbbc584;border-radius:12px;text-align:center;padding:10px;font-size:clamp(14px,2.6vw,19px);font-weight:850}.vault{position:relative;display:grid;place-items:center;min-height:290px;background:radial-gradient(ellipse at 50% 65%,#4374713b,#10172dc4 70%);border:2px solid #ab865a;border-radius:23px;box-shadow:inset 0 0 30px #05081390,0 6px #453437;overflow:hidden}
+.ring{position:relative;width:min(295px,80vw);aspect-ratio:1;flex:none;margin:6px;border-radius:50%;border:9px solid #b9925d;background:radial-gradient(circle,#304657 12%,#1a3143 35%,#34495a 62%,#0c1928 64%,#835c42 66%,#294054 71%);box-shadow:0 0 0 4px #ffdf9270,0 10px 23px #000a,inset 0 0 0 3px #e0b47d85}
+.rotor{position:absolute;inset:15px;border-radius:50%;border:2px dashed #eacd947f;transition:rotate .25s ease}.rotor:before{position:absolute;content:"◆";top:0;left:50%;translate:-50% -10px;color:#ffca7a;text-shadow:0 0 12px #ffeeaa;font-size:20px}
+.option{position:absolute;display:grid;place-items:center;min-width:76px;max-width:43%;min-height:38px;padding:4px 6px;overflow-wrap:anywhere;border:1px solid #c59561;border-radius:8px;background:linear-gradient(#53445a,#342e46);box-shadow:0 4px #192034;color:#fff0d0;font-size:clamp(11px,2.2vw,15px);font-weight:800;z-index:1}.option[aria-pressed=true]{background:#ffdc8b;color:#3b2b32;border-color:#fff7c4;box-shadow:0 4px #986941,0 0 15px #ffdc8857}.option[data-slot="0"]{top:11%;left:50%;translate:-50% 0}.option[data-slot="1"]{right:3%;top:50%;translate:0 -50%}.option[data-slot="2"]{bottom:11%;left:50%;translate:-50% 0}.option[data-slot="3"]{left:3%;top:50%;translate:0 -50%}
+.seal{position:absolute;inset:35%;border:2px solid #f5c181;border-radius:50%;background:#142936;display:grid;place-items:center;color:#ffdb83;font-size:33px;box-shadow:inset 0 0 15px #101724,0 0 0 6px #b57f4448}
+.vault.good .seal{animation:glow .5s both}.vault.bad .ring{animation:shake .33s both}@keyframes glow{50%{box-shadow:0 0 31px #b8ffe6;scale:1.13;color:#b5ffe1}}@keyframes shake{25%,75%{translate:-7px}50%{translate:7px}}
+.keys{position:absolute;bottom:9px;left:9px;display:flex;gap:6px}.keys span{display:grid;place-items:center;width:23px;height:23px;border:1px solid #c0a285;border-radius:50%;background:#332c48;color:#e5c187;font-size:12px}.keys .on{background:#a5efd0;color:#193942;box-shadow:0 0 12px #a0ffe480}
+.controls{display:flex;justify-content:center;gap:9px;align-items:center}.primary,.turn{min-height:43px;padding:8px 15px;border-radius:10px;font-weight:850}.primary{background:#ffdc8b;border:1px solid #fff0bb;color:#382b35;box-shadow:0 4px #a87642}.turn{background:#333b54;border:1px solid #b1aac3}.controls button:disabled{opacity:.53;cursor:default}.feedback{background:#24293fee;border:1px solid #a9a0bc86;border-radius:11px;text-align:center;padding:8px;font-size:14px;min-height:38px}.feedback[data-tone=bad]{color:#ffd0ad}.feedback[data-tone=good]{color:#bcffe4}
+.overlay{position:fixed;inset:0;display:grid;place-items:center;padding:15px;background:#13182dad;backdrop-filter:blur(4px);z-index:3}.dialog{width:min(465px,100%);text-align:center;padding:24px;border:2px solid #c9a16e;border-radius:22px;background:linear-gradient(145deg,#304656,#252641);box-shadow:0 15px 48px #000a}.dialog p{margin:8px 0 13px;line-height:1.5}.keylight{font-size:32px;color:#ffdc89;display:block;animation:glow .8s ease-out}
+@media(max-width:530px){header{padding-block:10px}.head{padding:10px}.hud{min-width:106px;font-size:11px}.vault{min-height:244px}.ring{width:min(254px,76vw);border-width:7px}.option{min-width:65px;min-height:33px}.seal{font-size:25px}.keys{gap:4px;bottom:6px;left:6px}.keys span{width:18px;height:18px}.feedback{font-size:12px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;transition-duration:0ms!important}}
+</style>
+<body><div class="world" id="world">
+<header><div class="brand"><span class="logo" aria-hidden="true">К</span>Komektap</div><div class="tools"><button class="tool" id="full" aria-label="Толық экран" title="Толық экран">⛶</button></div></header>
+<p id="grade-mode" style="margin:0 auto 7px;padding:5px 12px;border-radius:10px;background:#252d47;color:#fff2cd;font-size:13px;text-align:center" role="status"></p>
+<main id="game">
+ <section class="head"><div><p class="stage" id="stage"></p><h1>Құпия бөлме</h1></div><div class="hud"><div>Құлып <b id="count"></b></div><div>Қате <b id="errors"></b></div><div>Дәлдік <b id="accuracy"></b></div></div></section>
+ <p class="riddle" id="riddle"></p>
+ <section class="vault" id="vault" aria-label="Есік құлпы"><div class="ring"><div class="rotor" id="rotor" aria-hidden="true"></div><div class="seal" id="seal" aria-hidden="true">◇</div><div id="options" aria-label="Құлыптағы сөздер" role="group"></div></div><div class="keys" id="keys" aria-label="Бөлмедегі ашылған құлыптар"></div></section>
+ <div class="controls"><button class="turn" id="left" aria-label="Солға бұру">↶</button><button class="primary" id="check">Құлыпты ашу</button><button class="turn" id="right" aria-label="Оңға бұру">↷</button></div>
+ <p class="feedback" id="feedback" role="status"></p>
+</main>
+<div class="overlay" id="overlay" hidden><section class="dialog" role="dialog" aria-modal="true" aria-labelledby="result"><span class="keylight" aria-hidden="true">✦</span><h2 id="result"></h2><p id="detail"></p><button class="primary" id="next"></button></section></div>
+</div><script>
+"use strict";
+const firstGrade=(()=>{
+ const context=window.komektapAssignmentContext;
+ const key="komektap.first-result.v1."+"room";
+ const read=()=>{try{return JSON.parse(localStorage.getItem(key));}catch{return null;}};
+ let saved=(context?context.saved:read())||null;
+ const mistakes=[];
+ const format=(correct,errors)=>new Intl.NumberFormat("kk-KZ",{maximumFractionDigits:2}).format(100*correct/(correct+errors));
+ function mode(){
+  document.getElementById("grade-mode").textContent=saved
+   ?"Жаттығу · алғашқы нәтиже: "+format(saved.correct,saved.errors)+"%"
+   :"Бағаланатын алғашқы ойын";
+ }
+ document.addEventListener("DOMContentLoaded",mode,{once:true});
+ return {
+  format,
+  error(task,given,answer,hint=""){if(!saved)mistakes.push({task,given,answer,hint});},
+  finish(correct,errors,detail){
+   const existing=saved||(context?null:read());
+   if(existing){
+    saved=existing;
+    detail.textContent="Жаттығу дәлдігі: "+format(correct,errors)+"%. Алғашқы баға: "+format(saved.correct,saved.errors)+"%.";
+   }else{
+    saved={game:"room",correct,errors,mistakes:[...mistakes]};
+    let written=Boolean(context);
+    if(context)window.parent.postMessage({type:"komektap:first-result",token:context.token,result:saved},"*");
+    else try{localStorage.setItem(key,JSON.stringify(saved));written=true;}catch{}
+    detail.textContent=(written?"Алғашқы баға: ":"Осы беттегі баға: ")+format(correct,errors)+"%. Дұрыс: "+correct+". Қате: "+errors+".";
+   }
+   mode();
+   return saved;
+  }
+ };
+})();
+
+
+const rooms=[
+ {name:"Сөз таптары",puzzles:[
+  ["«Терезе» сөзі қай сөз табына жатады?",["Сын есім","Зат есім","Етістік","Сан есім"],1,"«Терезе» затты атайды және «не?» деген сұраққа жауап береді."],
+  ["«Бес» сөзі қай сөз табына жатады?",["Етістік","Сын есім","Зат есім","Сан есім"],3,"«Бес» санды білдіреді және «қанша?» деген сұраққа жауап береді."],
+  ["«Ол оқыды» сөйлеміндегі етістікті тап.",["Ол","Мәтін","Оқыды","Оқушы"],2,"«Оқыды» қимылды білдіреді және «не істеді?» деген сұраққа жауап береді."]
+ ]},
+ {name:"Сөз мағынасы",puzzles:[
+  ["«Суық» сөзіне қарама-қарсы мағыналы сөзді тап.",["Салқын","Ақ","Мұзды","Ыстық"],3,"Суық пен ыстық температураның қарама-қарсы белгісін білдіреді."],
+  ["«Әдемі» сөзіне мағынасы жақын сөзді тап.",["Сұлу","Үлкен","Салқын","Қалың"],0,"«Әдемі» мен «сұлу» көріктілікті білдіреді."],
+  ["«Төбе» сөзі қай тіркесте ауыспалы мағынада?",["Биік төбе","Төбеге шығу","Төбесі көкке жетті","Үйдің төбесі"],2,"«Төбесі көкке жетті» деген тіркес «қатты қуанды» деген мағына береді."]
+ ]},
+ {name:"Сөйлем мүшелері",puzzles:[
+  ["«Дана кітап оқыды». Бастауышты тап.",["Кітап","Дана","Оқыды","Дана кітап"],1,"«Кім оқыды?» — Дана. Ол сөйлемдегі бастауыш."],
+  ["«Балалар доп ойнады». Баяндауышты тап.",["Балалар","Доп","Ойнады","Доп ойнау"],2,"«Балалар не істеді?» — ойнады. Ол сөйлемдегі баяндауыш."],
+  ["«Айгүл қызыл гүл алды». Анықтауышты тап.",["Айгүл","Гүл","Алды","Қызыл"],3,"«Қандай гүл?» — қызыл. «Қызыл» сөзі гүлдің белгісін анықтап тұр."]
+ ]}
+];
+const $=id=>document.getElementById(id),motion=matchMedia("(prefers-reduced-motion: reduce)");
+const target=rooms.reduce((sum,room)=>sum+room.puzzles.length,0);
+let room=0,index=0,correct=0,errors=0,selected=null,angle=0,locked=false;
+const current=()=>rooms[room].puzzles[index];
+function say(text,tone=""){$("feedback").textContent=text;$("feedback").dataset.tone=tone;}
+function stats(){
+ $("count").textContent=correct+" / "+target;$("errors").textContent=errors;
+ $("accuracy").textContent=correct+errors?firstGrade.format(correct,errors)+"%":"—";
+}
+function select(next,direction){
+ if(locked)return;
+ const slot=((next%4)+4)%4;
+ if(selected===null){angle=slot*90;}
+ else if(direction){angle+=direction*90;}
+ else{
+  const delta=((slot-selected+4)%4);angle+=(delta>2?delta-4:delta)*90;
+ }
+ selected=slot;$("rotor").style.rotate=angle+"deg";
+ [...$("options").children].forEach((b,i)=>b.setAttribute("aria-pressed",String(i===slot)));
+ $("check").disabled=false;say("Таңдалған жауап: «"+current()[1][slot]+"».");
+}
+function render(){
+ const [question,options]=current();selected=null;angle=0;locked=false;$("rotor").style.rotate="0deg";
+ $("vault").classList.remove("good","bad");$("seal").textContent="◇";
+ $("stage").textContent=(room+1)+" / "+rooms.length+" БӨЛМЕ · "+rooms[room].name;
+ $("riddle").textContent=question;
+ $("options").replaceChildren(...options.map((option,i)=>{
+  const button=document.createElement("button");button.type="button";button.className="option";button.dataset.slot=i;button.textContent=option;
+  button.setAttribute("aria-pressed","false");button.onclick=()=>select(i);return button;
+ }));
+ $("keys").replaceChildren(...rooms[room].puzzles.map((_,i)=>{
+  const key=document.createElement("span");key.textContent=i<index?"✓":"◆";key.classList.toggle("on",i<index);return key;
+ }));
+ $("check").disabled=true;$("left").disabled=false;$("right").disabled=false;stats();
+ say("Жауапты таңда немесе құлыпты ↶ ↷ батырмаларымен бұр.");
+}
+$("left").onclick=()=>select(selected===null?3:selected-1,-1);
+$("right").onclick=()=>select(selected===null?0:selected+1,1);
+document.addEventListener("keydown",event=>{
+ if(locked||!$("overlay").hidden||!["ArrowLeft","ArrowRight"].includes(event.key))return;
+ event.preventDefault();$(event.key==="ArrowLeft"?"left":"right").click();
+});
+$("check").onclick=()=>{
+ if(selected===null||locked)return;
+ const [question,options,answer,hint]=current();
+ locked=true;$("check").disabled=true;$("left").disabled=true;$("right").disabled=true;
+ if(selected!==answer){
+  errors++;firstGrade.error(question,options[selected],options[answer],hint);stats();
+  $("vault").classList.add("bad");say(hint,"bad");
+  setTimeout(()=>{locked=false;$("vault").classList.remove("bad");$("left").disabled=false;$("right").disabled=false;$("check").disabled=false;},motion.matches?0:425);
+  return;
+ }
+ correct++;stats();$("vault").classList.add("good");$("seal").textContent="✓";
+ $("keys").children[index].classList.add("on");$("keys").children[index].textContent="✓";
+ say("Құлып ашылды! "+hint,"good");
+ setTimeout(()=>{
+  if(index+1===rooms[room].puzzles.length)finishRoom();
+  else{index++;render();$("options").firstElementChild.focus({preventScroll:true});}
+ },motion.matches?0:850);
+};
+function finishRoom(){
+ const final=room===rooms.length-1;
+ $("result").textContent=final?"Құпия бөлмеден шықтың!":"Бөлменің есігі ашылды!";
+ $("detail").textContent="Үш құлып ашылды. Дәлдік: "+firstGrade.format(correct,errors)+"%.";
+ if(final)firstGrade.finish(correct,errors,$("detail"));
+ $("next").textContent=final?"Қайта ойнау":"Келесі бөлме →";
+ $("overlay").hidden=false;$("game").inert=true;document.querySelector(".tools").inert=true;$("next").focus();
+}
+$("next").onclick=()=>{
+ if(room===rooms.length-1){room=0;correct=0;errors=0;}else room++;
+ index=0;$("overlay").hidden=true;$("game").inert=false;document.querySelector(".tools").inert=false;render();$("options").firstElementChild.focus();
+};
+$("overlay").onkeydown=e=>{if(e.key==="Tab"){e.preventDefault();$("next").focus();}};
+$("full").hidden=!document.fullscreenEnabled;
+$("full").onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await $("world").requestFullscreen();}catch{say("Толық экран ашылмады.");}};
+render();
+</script></body></html>

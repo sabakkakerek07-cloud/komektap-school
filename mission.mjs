@@ -1,91 +1,164 @@
-export function runMission({card,work,id,answers,el,button,rpc,save,route,showError,counter}){
- if(!document.querySelector('#mission-style')){const link=document.createElement('link');link.id='mission-style';link.rel='stylesheet';link.href=new URL('./mission.css',import.meta.url);document.head.append(link);}
- const lines=work.rule.split('\n');
- const keys=lines[0].split(' · ')[1].split(',');
- const groups=lines[1]?.startsWith('Ойын топтары · ')?lines[1].split(' · ')[1].split(','):keys.map((_,i)=>String(i));
- const kinds=['sort','wire','span','catchword','magnet','room'];
- const titles=['Сөздерді сұрыпта','Сымды жалға','Сөйлем көпірі','Сөз аулаушы','Сөз құрастыр','Құпия бөлме'];
- const questions=[...work.questions].sort((a,b)=>Number(a.id)-Number(b.id));
- const board=el('section','','mission');card.replaceChildren(board);
- const bar=el('header'),title=el('strong'),stage=el('b'),scene=el('div','','playfield'),prompt=el('h2'),zone=el('div','','playzone'),status=el('p','','mission-status');
- const clock=el('span');const full=button('⛶ Толық экран',async()=>{if(!document.fullscreenElement)await board.requestFullscreen();else await document.exitFullscreen();},true);
- bar.append(title,stage,clock,full,button('Шығу',route,true));scene.append(prompt,zone,status);board.append(bar,scene);
- status.setAttribute('role','status');let disposed=false,busy=false,tick=()=>{},frame=0,current,kind;
- const interval=setInterval(()=>{const t=Math.max(0,Math.ceil((Date.parse(work.closes)-Date.now())/1000));clock.textContent=Math.floor(t/60)+':'+String(t%60).padStart(2,'0');},250);
- function loop(t){if(disposed)return;tick(t);frame=requestAnimationFrame(loop)}frame=requestAnimationFrame(loop);
- const cleanup=()=>{disposed=true;cancelAnimationFrame(frame);clearInterval(interval);};
- const control=(label,fn,cls)=>{const b=el('button',label,cls);b.type='button';b.onclick=fn;return b;};
- function draggable(node,onDrop){
-   node.onpointerdown=e=>{if(busy)return;const x=e.clientX,y=e.clientY;node.setPointerCapture(e.pointerId);node.style.zIndex=8;
-    const cable=kind==='wire'?el('div'):null;if(cable){Object.assign(cable.style,{position:'fixed',left:x+'px',top:y+'px',height:'6px',background:'#ceff46',boxShadow:'0 0 12px #b3ff24',transformOrigin:'0 50%',zIndex:7,pointerEvents:'none'});board.append(cable);}
-    node.onpointermove=m=>{if(cable){cable.style.width=Math.hypot(m.clientX-x,m.clientY-y)+'px';cable.style.transform='rotate('+Math.atan2(m.clientY-y,m.clientX-x)+'rad)';}node.style.transform='translate('+(m.clientX-x)+'px,'+(m.clientY-y)+'px)';};
-    const stop=m=>{cable?.remove();node.style.pointerEvents='none';const target=document.elementFromPoint(m.clientX,m.clientY)?.closest('[data-target]');node.style.pointerEvents='';node.style.transform='';node.style.zIndex='';node.onpointermove=null;node.onpointerup=null;node.onpointercancel=null;if(m.type!=='pointercancel'&&target&&zone.contains(target))onDrop(target);};
-    node.onpointerup=stop;node.onpointercancel=stop;
-   };
- }
- async function attempt(value,question=current){
-   if(busy||disposed)return;busy=true;
-   try{
-    const ok=await rpc('game_move',{p_id:id,p_question:String(question.id),p_move:value});
+const games = {
+  sort: ['Сөздерді сұрыпта', 'const levels =', 0],
+  wire: ['Сымды жалға', 'const rounds =', 0],
+  span: ['Сөйлем көпірі', 'const levels=', 0],
+  catchword: ['Сөз аулаушы', 'const rounds=', 0],
+  magnet: ['Сөз құрастыр', 'const stages=', 0],
+  room: ['Құпия бөлме', 'const rooms=', 0],
+};
+function replace(source, before, after) {
+  if (!source.includes(before)) throw new Error('Ойын нұсқасын жүктеу мүмкін болмады.');
+  return source.replace(before, () => after);
+}
+function gameSource(key, source, data) {
+  const marker = games[key][1];
+  const start = source.indexOf(marker);
+  const end = source.indexOf('];', start);
+  if (start < 0 || end < start) throw new Error('Ойын деректері табылмады.');
+  const payload = JSON.stringify(data).replaceAll('<', '\\u003c');
+  source = source.slice(0,start) + marker + payload + source.slice(end+1);
+  source = source.replace('./art/'+key+'.jpg',new URL('./games/art/'+key+'.jpg',import.meta.url).href);
+  if(key==='sort'){
+    source=replace(source,'amounts = [0,0];','amounts = Array(levels[level].boxes.length).fill(0);');
+    source=replace(source,'const correct = index === card.category;', 'let correct=false;\n if(box){try{correct=await komektapTry(card.why,levels[level].boxes[index]);}catch(e){ghost.remove();card.button.classList.remove("moving");busy=false;say(e.message,"wrong");return;}}');
+    source=replace(source,'say("Қайта байқап көр. " + card.why,"wrong");','say("Бұл сөз басқа санатқа жатады.","wrong");');
+    source=replace(source,'say("Дұрыс! " + card.why,"right");','say("Дұрыс!","right");');
+  }else if(key==='wire'){
+    source=replace(source,'right=data.pairs.map(([,word],i)=>terminal(word,i,false));','right=data.options.map((word,i)=>terminal(word,i,false));');
+    source=replace(source,'[2,0,3,1].map((_,j)=>right[([2,0,3,1][j]+round)%4])','right');
+    source=replace(source,'function connect(i,j,point){\n if(links.has(i)||links.has(j))return;\n if(i!==j){','let checkingMove=false;\n async function connect(i,j,point){\n if(checkingMove||links.has(i))return;\n checkingMove=true;let correct;\n try{correct=await komektapTry(rounds[round].pairs[i][2],rounds[round].options[j]);}catch(e){status(e.message,"bad");return;}finally{checkingMove=false;}\n if(!correct){');
+    source=replace(source,'rounds[round].pairs[j][1]','rounds[round].options[j]');
+    source=replace(source,'links.set(i,true)','links.set(i,j)');
+    source=replace(source,'right[i]),colors[i],true','right[links.get(i)]),colors[i],true');
+    source=replace(source,'[left[i],right[i]]','[left[i],right[j]]');
+    source=replace(source,'rounds[round].pairs[i].join("» ↔ «")','[rounds[round].pairs[i][0],rounds[round].options[j]].join("» ↔ «")');
+  }else if(key==='span'){
+    source=replace(source,'$("check").onclick=()=>{\n if(waiting||board.includes(null))return;\n const first=board.findIndex((id,index)=>id!==index);\n waiting=true;','$("check").onclick=async()=>{\n if(waiting||board.includes(null))return;\n waiting=true;let first;\n try{first=await komektapTry(levels[level].id,board.map(i=>levels[level].words[i]).join(" "))?-1:0;}catch(e){waiting=false;say(e.message,"bad");return;}');
+    source=replace(source,'levels[level].words.join(" ");','board.map(i=>levels[level].words[i]).join(" ");');
+    source=replace(source,'$("stage").textContent=(level+1)+" / "+levels.length+" КЕЗЕҢ · "+data.title;','$("stage").textContent=(level+1)+" / "+levels.length+" КЕЗЕҢ · "+data.title;\n $("goal").textContent=data.prompt;');
+  }else if(key==='magnet'){
+    source=replace(source,'$("check").onclick=()=>{','$("check").onclick=async()=>{');
+    source=replace(source,'if(!parts.every((part,i)=>part===item.parts[i])){','let matches;try{matches=await komektapTry(item.id,parts.join("+"));}catch(e){locked=false;paint();say(e.message,"bad");return;}\n if(!matches){');
+    source=replace(source,'say("Дұрыс! "+answer,"good");','say("Дұрыс! "+attempted,"good");');
+  }else if(key==='catchword'){
+    source=replace(source,'function finishFall(now){','async function finishFall(now){');
+    source=replace(source,'for(let i=0;i<3;i++){','for(let i=0;i<Math.max(...rounds.flatMap(r=>r.items.map(q=>q[1].length)));i++){');
+    source=replace(source,'Math.min(2,next)','Math.min(tiles.length-1,next)');
+    source=replace(source,'(lane+.5)*100/3','(lane+.5)*100/tiles.length');
+    source=replace(source,'((i+.5)*100/3-14)+"%"','(i+.08)*100/item[1].length+"%";chip.style.width=84/item[1].length+"%"');
+    source=replace(source,'const round=rounds[level],item=round.items[question];','const round=rounds[level],item=round.items[question];$("lanes").style.gridTemplateColumns="repeat("+item[1].length+",1fr)";[...$("lanes").children].forEach((b,i)=>b.hidden=i>=item[1].length);');
+    source=replace(source,'if(caught!==item[2]){','phase="checking";let valid;try{valid=await komektapTry(item[3],caught);}catch(e){say(e.message,"bad");phase="feedback";readyAt=performance.now()+900;return;}phase="feedback";readyAt=performance.now()+840;\n if(!valid){');
+  }else{
+    source=replace(source,'$("check").onclick=()=>{','$("check").onclick=async()=>{');
+    source=replace(source,'if(selected!==answer){','let valid;try{valid=await komektapTry(current()[4],options[selected]);}catch(e){locked=false;$("check").disabled=false;$("left").disabled=false;$("right").disabled=false;say(e.message,"bad");return;}\n if(!valid){');
+    source=replace(source,'const slot=((next%4)+4)%4;','const count=current()[1].length;const slot=((next%count)+count)%count;');
+    source=replace(source,'selected===null?3:selected-1','selected===null?current()[1].length-1:selected-1');
+    source=replace(source,'const [question,options]=current();','const [question,options]=current();$("options").classList.toggle("many",options.length>4);');
+    source=replace(source,'</style>','.many{position:absolute;inset:9%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:center;gap:4px}.many .option[data-slot]{position:static;translate:none;min-width:0;max-width:none;min-height:24px;line-height:1.2;padding:2px;overflow-wrap:anywhere}</style>');
+  }
+  return source;
+}
+
+const retry='Сөздерді қайта тексеріп көр.';
+function dataFor(key, questions, title) {
+  const unpack=q=>{
+    const [prompt,json]=q.prompt.split('\n◇ ');
+    let parts=[];try{parts=JSON.parse(json||'[]');}catch{}
+    return {...q,prompt,parts,choices:q.choices||[]};
+  };
+  const qs=questions.map(unpack);
+  if(key==='sort')return qs.map(q=>({name:title,boxes:q.choices,words:[[q.prompt,0,q.id]]}));
+  if(key==='wire')return qs.map(q=>({name:title,task:'Сымды сәйкес ұшқа жалға.',pairs:[[q.prompt,'',q.id]],options:q.choices}));
+  if(key==='span')return qs.map(q=>({title, id:q.id, prompt:q.prompt,words:q.parts.length?q.parts:q.choices[0].split(/\s+/),order:(q.parts.length?q.parts:q.choices[0].split(/\s+/)).map((_,i)=>i).reverse(),hints:[retry]}));
+  if(key==='magnet')return [{name:title,items:qs.map(q=>{
+    const parts=q.parts.length?q.parts:q.choices[0].split('+');
+    const options=[...parts];for(const o of q.choices.flatMap(c=>c.split('+')))if(!options.includes(o))options.push(o);
+    return {id:q.id,root:'',goal:q.prompt,parts,options,hint:retry};
+  })}];
+  if(key==='catchword')return qs.map(q=>({name:title,items:[[q.prompt,q.choices,'',q.id]]}));
+  return [{name:title,puzzles:qs.map(q=>[q.prompt,q.choices,-1,retry,q.id])}];
+}
+
+export {gameSource, dataFor};
+export function runMission({card,work,id,answers,el,button,rpc,save,route,showError}) {
+  const [line,groupLine]=work.rule.split('\n');
+  const keys=line.slice('Ойын бағыты · '.length).split(',');
+  const tags=groupLine?.startsWith('Ойын топтары · ')?groupLine.slice('Ойын топтары · '.length).split(','):[];
+  const groups=[];
+  work.questions.slice().sort((a,b)=>Number(a.id)-Number(b.id)).forEach(q=>{
+    const index=Number(q.id)-1;
+    const key=keys[index];
+    if(!games[key])return;
+    const tag=tags[index]||String(index);
+    const last=groups.at(-1);
+    if(last?.key===key&&last.tag===tag)last.questions.push(q);
+    else groups.push({key,tag,questions:[q]});
+  });
+  const layer=el('div','','live-game-layer'),bar=el('div','','live-game-bar');
+  const frame=el('iframe','','live-game-frame');
+  frame.setAttribute('allowfullscreen','');
+  const caption=el('strong',work.topic),clock=el('span');
+  bar.append(caption,clock,button('Шығу',route,true));
+  layer.append(bar,frame);card.replaceChildren(layer);
+  let disposed=false,token=null,active=false;
+  const cleanup=()=>{disposed=true;active=false;frame.remove();clearInterval(tick);window.removeEventListener('message',complete);};
+  const tick=setInterval(()=>{
+    const seconds=Math.max(0,Math.ceil((Date.parse(work.closes)-Date.now())/1000));
+    clock.textContent=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+  },250);
+  let current;
+  const next=async()=>{
     if(disposed)return;
-    if(!ok){draw();status.textContent='Қате қорапқа түсті. Карточка орнына қайтты, тағы байқап көр.';scene.animate([{transform:'translateX(-4px)'},{transform:'translateX(4px)'},{transform:'none'}],200);return;}
-    answers[question.id]=value;
-    try{await save(false);}catch(error){delete answers[question.id];throw error;}
-    if(disposed)return;tick=()=>{};
-    const next=questions.findIndex(q=>!answers[q.id]);
-    if(kind==='sort'&&next>=0&&groups[next]===groups[questions.indexOf(question)]){draw();status.textContent='Дұрыс! Келесі сөзді қорапқа сал.';return;}
-    zone.replaceChildren(el('div','✦','gate-open'));status.textContent='Дұрыс! Қақпа ашылды.';
-    zone.append(control('Келесі кезеңге өту →',draw,'gate-next'));
-   }catch(e){showError(e);status.textContent=e.message||'Байланысты тексеріңіз.';}finally{busy=false;}
- }
- function draw(){
-   tick=()=>{};zone.replaceChildren();status.textContent='';const i=questions.findIndex(q=>!answers[q.id]);
-   if(i<0){title.textContent='Мәре';stage.textContent=questions.length+' / '+questions.length;prompt.textContent='Барлық деңгейді өттің!';zone.append(button('Жұмысты тапсыру',async()=>{await save(true);await route();}));return;}
-   current=questions[i];kind=keys[Number(current.id)-1];const n=kinds.indexOf(kind),choices=current.choices||[];
-   title.textContent=titles[n];stage.textContent=(i+1)+' / '+questions.length;board.dataset.scene=n;
-   const [clue,pieces]=current.prompt.split('\n◇ ');prompt.textContent=clue;
-   if(kind==='sort'){
-    const box=el('div','','sort-rack');
-    const same=questions.map((q,j)=>({q,j})).filter(({q,j})=>groups[j]===groups[i]&&!answers[q.id]);
-    const categories=[...new Set(same.flatMap(({q})=>q.choices||[]))];
-    prompt.textContent='Сөздерді тиісті қораптарға орналастыр';
-    status.textContent='Сөзді басып, қорапқа апар. Қате болса сөзің орнына қайтады.';
-    const containers=el('div','','destinations sort-destinations');
-    for(const category of categories){const target=control('📦 '+category,()=>{},'target target-sort');target.dataset.target=category;containers.append(target);}
-    for(const {q} of same){
-      const chip=control(q.prompt.split('\n◇ ')[0],()=>{chip.classList.toggle('selected');status.textContent='Енді тиісті қорапты бас.';},'drag-token sort-token');
-      draggable(chip,t=>attempt(t.dataset.target,q));box.append(chip);
+    active=false;
+    current=groups.find(g=>g.questions.some(q=>!answers[q.id]));
+    if(!current){
+      frame.hidden=true;caption.textContent='Ойындар аяқталды';
+      bar.append(button('Тапсыру',async()=>{await save(true);await route();}));
+      return;
     }
-    containers.querySelectorAll('[data-target]').forEach(target=>target.onclick=()=>{
-      const selected=box.querySelector('.selected');if(!selected){status.textContent='Алдымен бір сөзді таңда.';return;}
-      const q=same[[...box.children].indexOf(selected)]?.q;if(q)attempt(target.dataset.target,q);
-    });
-    zone.append(box,containers);return;
-   }
-   if(kind==='span'||kind==='magnet'){
-    const parts=JSON.parse(pieces||'[]'),chosen=[],rack=el('div','','tile-rack'),slots=el('div','','tile-slots');slots.dataset.target='slot';
-    status.textContent=kind==='span'?'Сөздерді ретімен көпірге орналастыр.':'Бөлшектерді машинаға ретімен сал.';
-    const update=()=>{slots.textContent=chosen.map(j=>parts[j]).join(kind==='span'?' ':' + ')||'↓ Осында орналастыр';};
-    parts.forEach((part,j)=>{const add=()=>{if(busy||chosen.includes(j))return;chosen.push(j);b.disabled=true;update();};const b=control(part,add,'piece');draggable(b,t=>{if(t===slots)add()});rack.append(b);});
-    update();zone.append(rack,slots,control('↶ Қайтару',()=>{if(busy||!chosen.length)return;rack.children[chosen.pop()].disabled=false;update()},'piece'),control('Іске қосу',()=>{if(chosen.length===parts.length)attempt(chosen.map(j=>parts[j]).join(kind==='span'?' ':'+'));else status.textContent='Барлық бөлшекті орналастыр.';},'piece'));return;
-   }
-   if(kind==='catchword'){
-    const sky=el('div','','fall-sky'),basket=el('div','🧺','basket');zone.append(sky);sky.append(basket);let lane=0,fall=0,last=0;
-    const words=[...choices].sort(()=>Math.random()-.5);
-    words.forEach((w,j)=>{const chip=el('span',w,'fall-word');chip.style.left=((j+.5)/words.length*100)+'%';sky.append(chip);});
-    function steer(l){lane=Math.max(0,Math.min(words.length-1,l));basket.style.left=((lane+.5)/words.length*100)+'%';}
-    sky.onpointerdown=e=>steer(Math.floor((e.clientX-sky.getBoundingClientRect().left)/sky.clientWidth*words.length));
-    zone.append(control('←',()=>steer(lane-1),'piece'),control('→',()=>steer(lane+1),'piece'));steer(0);status.textContent='Себетті қажетті сөздің астына жылжыт.';
-    tick=t=>{if(busy){last=t;return;}fall+=last?Math.min(t-last,60)/6500:0;last=t;for(const chip of sky.querySelectorAll('.fall-word'))chip.style.top=(fall*77)+'%';if(fall>=1){fall=0;attempt(words[lane]);}};return;
-   }
-   const dock=el('div','','destinations');let armed=false;
-   const label=kind==='sort'?'📦 '+clue:kind==='wire'?'🔌 Сымның ұшы':'🗝 Кілт';
-   const token=control(label,()=>{armed=true;status.textContent='Енді орнын таңда.';},'drag-token');
-   draggable(token,t=>attempt(t.dataset.target));
-   if(kind==='room'){token.hidden=true;zone.append(control('🔎 Сандықты аш',e=>{e.currentTarget.hidden=true;token.hidden=false;status.textContent='Кілтті тиісті есікке апар.';},'treasure'));}
-   zone.append(token,dock);
-   for(const choice of choices){const target=control((kind==='sort'?'📥 ':kind==='wire'?'◉ ':'🚪 ')+choice,()=>{if(armed)attempt(choice);else status.textContent='Алдымен '+(kind==='room'?'кілтті':kind==='wire'?'сымды':'карточканы')+' ұста.';},'target target-'+kind);target.dataset.target=choice;dock.append(target);}
-   status.textContent=kind==='wire'?'Сымның ұшын сәйкес ұяшыққа жалға.':kind==='room'?'Сандықты зерттеп, кілтпен дұрыс есікті аш.':'Карточканы тиісті қорапқа сүйреп сал.';
- }
- draw();return cleanup;
+    const {key,questions}=current;
+    const pendingQuestions=questions.filter(q=>!answers[q.id]);
+    const res=await fetch(new URL('./games/'+key+'.html?v=1',import.meta.url));
+    if(!res.ok)throw new Error('Ойынды жүктеу мүмкін болмады.');
+    const source=gameSource(key,await res.text(),dataFor(key,pendingQuestions,work.topic));
+    if(disposed)return;
+    token=crypto.randomUUID();
+    const ids=new Set(pendingQuestions.map(q=>q.id));
+    let saving=Promise.resolve();
+    const attempt=(qid,value)=>{
+      const operation=saving.then(async()=>{
+        if(disposed||!active||!ids.has(qid))throw new Error('Ойын қолжетімсіз.');
+        if(answers[qid])return answers[qid]===value;
+        if(id==='preview'){
+          const ok=await rpc('game_move',{p_id:id,p_question:qid,p_move:value});
+          if(ok)answers[qid]=value;return ok;
+        }
+        const result=await rpc('game_attempt',{p_id:id,p_question:qid,p_move:value,p_revision:work.revision});
+        work.revision=result.revision;
+        if(result.correct)answers[qid]=value;
+        return result.correct;
+      });
+      saving=operation.catch(()=>{});
+      return operation;
+    };
+    const prefix='<script>window.komektapAssignmentContext={ token:'+JSON.stringify(token)+' };window.komektapTry=(id,value)=>parent.komektapGameAttempt('+JSON.stringify(token)+',id,value);<'+ '/script>';
+    layer.gameAttempt={token,attempt};
+    frame.title=games[key][0];caption.textContent=games[key][0]+' · '+work.topic;
+    active=true;frame.srcdoc=source.replace(/<body(?:\s[^>]*)?>/i,m=>m+prefix);
+  };
+  window.komektapGameAttempt=(incoming,qid,value)=>{
+    if(disposed||incoming!==layer.gameAttempt?.token||typeof value!=='string')return Promise.reject(new Error('Ойын қолжетімсіз.'));
+    return layer.gameAttempt.attempt(qid,value);
+  };
+  function complete(event){
+    if(disposed||!active||event.source!==frame.contentWindow||event.data?.type!=='komektap:first-result'||event.data.token!==token)return;
+    if(current.questions.some(q=>!answers[q.id]))return;
+    active=false;
+    frame.hidden=true;
+    const forward=button('Жалғастыру',async()=>{forward.remove();frame.hidden=false;await next();});
+    bar.append(forward);forward.focus();
+  }
+  window.addEventListener('message',complete);
+  next().catch(error=>{caption.textContent=error.message;showError(error);});
+  return cleanup;
 }

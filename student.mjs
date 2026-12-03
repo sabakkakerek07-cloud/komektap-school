@@ -18,14 +18,6 @@ const writingFormats = ['Қысқа жауап', 'Эссе', 'Мәтін тал�
   'Редакциялау', 'Ресми хат жазу', 'Пікір жазу', 'Кестені мәтінмен толтыру'];
 const taskKinds = { ...formats, boolean: 'Дұрыс немесе бұрыс', select: 'Берілген сөзді не ережені таңдау',
   ...Object.fromEntries(writingFormats.map((name, index) => ['writing-' + index, name])) };
-const games = {
-  detective:['Тіл детективі','Сөйлемнен қатені тауып, дұрыс түзетуді таңда','Із'],
-  bridge:['Сөз көпірі','Бос орынға лайық сөзді таңдап, сөйлемді аяқта','Көпір'],
-  vault:['Шифр сандығы','Тілдік жұмбақтың шешуін тап','Құлып'],
-  trail:['Оқиға жолы','Шағын оқиғаның келесі сөйлемін грамматикаға сай таңда','Аялдама'],
-  lab:['Сөз зертханасы','Түбірге берілген қосымшаны жалғағандағы дұрыс тұлғаны таңда','Тәжірибе'],
-  duel:['Тіл төрешісі','Екі пікірдің арасынан нақты тілдік дәлелді таңда','Раунд']
-};
 const missions = {
  sort:['Сөздерді сұрыпта','Берілген сөзді тиісті санатқа жікте','Қорап'],
  wire:['Сымды жалға','Берілген сөзге сәйкес жұпты тап','Тізбек'],
@@ -34,7 +26,7 @@ const missions = {
  magnet:['Сөз құрастыр','Түбір мен қосымшаларды құрастыр. Дұрыс жауап бөліктерге + арқылы бөлінсін, мысалы бала+лар+ға','Шеберхана'],
  room:['Құпия бөлме','Сөз жұмбағын шеш. Нұсқалар қысқа сөздер болсын','Бөлме']
 };
-const baseFormat = kind => (missions[kind] || games[kind]) ? 'test' : kind.startsWith('writing-') || kind === 'fill' ? 'example' :
+const baseFormat = kind => missions[kind] ? 'test' : kind.startsWith('writing-') || kind === 'fill' ? 'example' :
   ['boolean', 'select'].includes(kind) ? 'test' : kind;
 const statuses = { scheduled: 'Жоспарланған', open: 'Орындауға ашық', submitted: 'Тапсырылды',
   closed: 'Бағалау күтілуде', graded: 'Бағаланды', missed: 'Орындалмады' };
@@ -839,11 +831,11 @@ function assignmentForm(card, group, loadMaterials) {
     const props={sort:['кітап','Жалқы есім','Жалпы есім'],wire:['кітап','оқулық'],span:['Мен','кітап','оқыдым'],catchword:['бала','қала','🧺'],magnet:['бала','+лар','балалар'],room:['🔒','1','2','3']};
     const scene=el('span','','cover-props cover-'+key);
     for(const word of props[key])scene.append(el('span',word,'cover-object'));
-    cover.append(el('span','','playfield'),scene);
+    const art=el('span','','playfield');art.style.backgroundImage='url(./games/art/'+key+'.jpg)';cover.append(art,scene);
     choice.append(cover,icon(symbols[key]),el('strong',game[0]),el('span',game[1].split('.')[0]),el('small','+ Ойынды қосу'));gameGallery.append(choice);
   }
   gameGallery.append(itinerary);
-  function syncMode(reset=false){if(mode.value==='game'&&!document.querySelector('#mission-style')){const link=el('link');link.id='mission-style';link.rel='stylesheet';link.href='./mission.css';document.head.append(link);}
+  function syncMode(reset=false){
     gameGallery.hidden=mode.value!=='game';format.parentElement.hidden=!gameGallery.hidden;
     difficulty.parentElement.hidden=!gameGallery.hidden;difficulty.disabled=!gameGallery.hidden;
     count.parentElement.hidden=!gameGallery.hidden;count.disabled=!gameGallery.hidden;
@@ -975,12 +967,15 @@ function assignmentForm(card, group, loadMaterials) {
     const previewCard=panel('Ойын көрінісі');
     const overlay=el('div','','game-preview-overlay');overlay.append(previewCard);document.body.append(overlay);
     const closes=new Date(Date.now()+60*60*1000).toISOString();
-    const {runMission}=await import('./mission.mjs?v=2');
+    const {runMission}=await import('./mission.mjs?v=6');
     const answers={};
     let cleanup=()=>{};
     const close=()=>{cleanup();overlay.remove();};
     cleanup=runMission({card:previewCard,work:{rule:'Ойын бағыты · '+sequence.join(',')+'\nОйын топтары · '+sortGroups.join(','),closes,questions:active},
-      id:'preview',answers,el,button,rpc:async(_name,args)=>args.p_move===questions[Number(args.p_question)-1].answer.value.trim(),
+      id:'preview',answers,el,button,rpc:async(_name,args)=>{
+        const index=Number(args.p_question)-1, answer=questions[index].answer.value.trim();
+        return args.p_move===(sequence[index]==='magnet'?answer.replace(/\s*\+\s*/g,'+'):sequence[index]==='span'?answer.replace(/\s+/g,' '):answer);
+      },
       save:async()=>0,route:async()=>close(),showError,counter:el('span')});
   }
   function refreshPreview(){
@@ -993,7 +988,7 @@ function assignmentForm(card, group, loadMaterials) {
       const q=questions[first];if(!q)continue;
       const tile=el('article','','game-preview-tile');
       tile.classList.add('mission');tile.dataset.scene=String(Object.keys(missions).indexOf(key));
-      tile.append(el('div','','playfield'));
+      const art=el('div','','playfield');art.style.backgroundImage='url(./games/art/'+key+'.jpg)';tile.append(art);
       tile.append(el('span',stage+'-ойын'+(i-first>1?' · '+(i-first)+' сөз':'')),el('strong',missions[key][0]),el('small',key==='sort'?'Сөздерді тиісті қорапқа сүйреп апар':q.prompt.value.split('\n◇ ')[0]));
       preview.append(tile);
     }
@@ -1109,7 +1104,7 @@ async function openWork(id) {
   }
   updateProgress();
   if(work.rule.startsWith('Ойын бағыты · ')){
-    const {runMission}=await import('./mission.mjs?v=2');
+    const {runMission}=await import('./mission.mjs?v=6');
     const cleanup=runMission({card,work,id,answers,el,button,rpc,save,route,showError,counter});
     const end=setInterval(()=>{if(Date.now()>=Date.parse(work.closes)){clearInterval(end);route().catch(showError);}},300);workCleanup=()=>{cleanup();clearInterval(end)};return;
   }
@@ -1135,19 +1130,6 @@ async function openWork(id) {
       input.value=answers[question.id] || ''; input.oninput=()=>record(input.value);
     }
     card.append(box);
-  }
-  const game=Object.values(games).find(g=>work.rule.startsWith('Ойын · '+g[0]+'\n'));
-  if(game){
-    const boxes=[...card.querySelectorAll('.quiz-question')];
-    const board=el('div','','game-board');
-    const stage=el('strong'),map=el('div','','game-map');
-    const prev=button('Алдыңғы',()=>move(pos-1),true);
-    const next=button('Келесі',()=>move(pos+1));
-    let pos=0;
-    const steps=boxes.map((box,i)=>button(String(i+1),()=>move(i),true));
-    function move(i){pos=Math.max(0,Math.min(boxes.length-1,i));boxes.forEach((box,j)=>box.hidden=j!==pos);steps.forEach((b,j)=>{b.setAttribute('aria-current',j===pos?'step':'false');b.textContent=(answers[work.questions[j].id]?'✓ ':'')+(j+1);});stage.textContent=game[2]+' '+(pos+1)+' / '+boxes.length;prev.hidden=pos===0;next.hidden=pos===boxes.length-1;}
-    map.append(...steps);board.append(el('h3',game[0]),el('p',game[1]),stage,map,prev,next);
-    card.insertBefore(board,boxes[0]);card.addEventListener('input',()=>queueMicrotask(()=>move(pos)));move(0);
   }
   const submit = button('Тапсыру', async () => {
     clearTimeout(timer);

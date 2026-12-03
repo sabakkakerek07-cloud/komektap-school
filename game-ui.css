@@ -53,3 +53,14 @@
 .game-gallery .game-choice .cover-room .cover-object:nth-child(n+2){width:26%;height:94px;padding-top:20px;background:linear-gradient(130deg,#f8dc85,#b383d8);border:5px solid #f5dcad;border-radius:48px 48px 6px 6px;box-shadow:inset 0 0 0 4px #925e7d,0 5px 0 #5c425c,0 12px 18px #0008;font-size:20px}
 .game-gallery .game-choice .cover-room .cover-object:nth-child(3){background:linear-gradient(130deg,#f3f86d,#a9db60)}
 @media(max-width:600px){.game-gallery .game-choice .game-art.mission{height:170px}}
+
+.live-game-layer{position:fixed;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr);background:#142539;z-index:200}
+.live-game-frame{border:0;width:100%;height:100%;display:block}
+.live-game-frame[hidden]{display:none}
+.live-game-bar{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;padding:8px 12px;background:#192d42;color:#fff}
+.live-game-bar button{min-height:34px}
+.game-preview{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(165px,1fr))}
+.game-preview h3,.game-preview>button{grid-column:1/-1}
+.game-preview-tile{padding:12px;display:grid;position:relative;isolation:isolate;min-height:105px;align-content:end;border-radius:12px;overflow:hidden;background:#1d2638;color:#fff}
+.game-preview-tile .playfield{position:absolute;inset:0;z-index:-1;background-position:center;background-size:cover;filter:brightness(.42)}
+.practice-link{font-weight:750;color:#47358c;text-decoration:none;background:#e8e1f8;padding:7px 13px;border-radius:10px}
