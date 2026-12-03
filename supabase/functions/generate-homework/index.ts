@@ -73,32 +73,47 @@ Deno.serve(async request => {
       questions:{type:'array',minItems:count,maxItems:count,items:{type:'object',
         properties:{prompt:str,choices:{type:'array',items:str},answer:str,explanation:str},
         required:['prompt','choices','answer','explanation']}}},required:['rule','period','objective','evidence','questions']};
-    const requestModel = (endpoint: string, credential: string, model: string) => fetch(endpoint, {
-      method: 'POST', signal: AbortSignal.timeout(80000),
-      headers: { Authorization: 'Bearer ' + credential, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model,
-        temperature: 0.65, max_tokens: Math.min(18000, 2500 + count * 500), response_format: {type:'json_schema',json_schema:{name:'homework',schema:draftSchema}},
-        reasoning_effort: 'low',
-        messages: [{ role: 'system', content: improvedInstruction }, { role: 'user', content: JSON.stringify({
-          grade: group.grade, topic, count, format, mode, materials: docs, sources, replace: clip(input.replace, 1000),
-        }) }],
-      }),
-    });
+    const task = JSON.stringify({ grade: group.grade, topic, count, format, mode, materials: docs, sources,
+      replace: clip(input.replace, 1000) });
+    const maxTokens = Math.min(18000, 2500 + count * 500);
+    const providerDeadline = Date.now() + 85000;
+    const transient = new Set([408, 500, 502, 503, 504]);
+    const requestModel = (model: string, native: boolean) => {
+      const remaining = providerDeadline - Date.now();
+      if (remaining <= 0) throw new Error('provider_deadline');
+      const base = 'https://generativelanguage.googleapis.com/v1beta/';
+      return fetch(native ? base + 'models/' + model + ':generateContent' : base + 'openai/chat/completions', {
+        method: 'POST', signal: AbortSignal.timeout(Math.min(40000, remaining)),
+        headers: native
+          ? { 'x-goog-api-key': geminiKey, 'Content-Type': 'application/json' }
+          : { Authorization: 'Bearer ' + geminiKey, 'Content-Type': 'application/json' },
+        body: JSON.stringify(native
+          ? {
+            systemInstruction: { parts: [{ text: improvedInstruction }] },
+            contents: [{ role: 'user', parts: [{ text: task }] }],
+            generationConfig: { temperature: 0.65, maxOutputTokens: maxTokens,
+              responseMimeType: 'application/json', responseJsonSchema: draftSchema },
+          }
+          : {
+            model, temperature: 0.65, max_tokens: maxTokens, reasoning_effort: 'low',
+            response_format: { type: 'json_schema', json_schema: { name: 'homework', schema: draftSchema } },
+            messages: [{ role: 'system', content: improvedInstruction }, { role: 'user', content: task }],
+          }),
+      });
+    };
     const providers = [
-      ...(geminiKey ? [
-        { name: 'gemini_3_8_flash', endpoint: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', credential: geminiKey, model: 'gemini-3.8-flash' },
-        { name: 'gemini_3_5_flash_lite', endpoint: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', credential: geminiKey, model: 'gemini-3.5-flash-lite' },
-      ] : []),
+      { name: 'gemini_3_8_flash', model: 'gemini-3.8-flash' },
+      { name: 'gemini_3_5_flash_lite', model: 'gemini-3.5-flash-lite' },
     ];
     let value: any;
     let questions: Array<{ prompt: string; choices: string[]; answer: string; explanation: string }> = [];
     let lastFailure = 'no_provider';
     const failures: string[] = [];
     for (const candidate of providers) {
-      for (let attempt = 0; attempt < (candidate.model.startsWith('gemini-') ? 2 : 1); attempt++) {
+      let native = false;
+      for (let attempt = 0; attempt < 2; attempt++) {
         try {
-          const response = await requestModel(candidate.endpoint, candidate.credential, candidate.model);
+          const response = await requestModel(candidate.model, native);
           if (!response.ok) {
             const body = await response.text();
             lastFailure = candidate.name + '_http_' + response.status;
@@ -106,7 +121,12 @@ Deno.serve(async request => {
             try { code = String(JSON.parse(body).error?.status ?? '').slice(0, 60); } catch { /* No structured status. */ }
             // Keep the reason observable without logging credentials or prompt contents.
             const detail = (() => { try { return String(JSON.parse(body).error?.message ?? '').slice(0, 240); } catch { return ''; } })();
-            console.error('generate-homework provider', lastFailure, code, detail);
+            console.error('generate-homework provider', lastFailure, native ? 'native' : 'compat', code, detail);
+            if (transient.has(response.status) && attempt === 0 && providerDeadline - Date.now() > 2000) {
+              native = true;
+              await new Promise(resolve => setTimeout(resolve, 1000 + Math.random() * 300));
+              continue;
+            }
             if (response.status === 429 && attempt === 0) {
               const seconds = Number(response.headers.get('retry-after'));
               if (Number.isFinite(seconds) && seconds > 0 && seconds <= 5) {
@@ -117,7 +137,10 @@ Deno.serve(async request => {
             break;
           }
           const completion = await response.json();
-          const rawContent = completion.choices?.[0]?.message?.content;
+          const rawContent = native
+            ? completion.candidates?.[0]?.content?.parts?.filter((p: any) => !p.thought && typeof p.text === 'string')
+              .map((p: any) => p.text).join('')
+            : completion.choices?.[0]?.message?.content;
           const content = typeof rawContent === 'string' ? rawContent.trim().replace(/^```(?:json)?\s*|\s*```$/g, '') : '';
           value = JSON.parse(content);
           if (!Array.isArray(value.questions) || value.questions.length !== count || !clip(value.rule,10000))
@@ -145,6 +168,8 @@ Deno.serve(async request => {
     }
     if (lastFailure) {
       const allGeminiLimited = failures.some(f => f.startsWith('gemini_')) && failures.filter(f => f.startsWith('gemini_')).every(f => f.endsWith('_http_429'));
+      const unavailable = failures.some(failure => /_http_(408|50[0234])$|provider_deadline/.test(failure));
+      if (unavailable) return reply(503, { error: 'Gemini қазір уақытша жауап бермей тұр. Біраздан кейін тапсырманы қайта жасап көріңіз.' });
       const explanation = allGeminiLimited
         ? 'Gemini сұрау лимитіне жетті. AI Studio → Rate limits бөлімінен осы жобаның шегін тексеріңіз. Қажет болса, сол жобада Billing қосыңыз немесе лимит жаңарғанша күтіңіз.'
         : 'ЖИ тапсырманы құра алмады. Қате: ' + failures.join(' → ') + '.';
