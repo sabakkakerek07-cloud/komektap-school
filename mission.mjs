@@ -67,7 +67,19 @@ function dataFor(key, questions, title) {
     return {...q,prompt,parts,choices:q.choices||[]};
   };
   const qs=questions.map(unpack);
-  if(key==='sort')return qs.map(q=>({name:title,boxes:q.choices,words:[[q.prompt,0,q.id]]}));
+  if(key==='sort'){
+    const stages=[];
+    for(const q of qs){
+      const signature=JSON.stringify([...q.choices].sort());
+      let stage=stages.at(-1);
+      if(!stage||stage.signature!==signature){
+        stage={name:title,boxes:q.choices,words:[],signature};
+        stages.push(stage);
+      }
+      stage.words.push([q.prompt,0,q.id]);
+    }
+    return stages;
+  }
   if(key==='wire')return qs.map(q=>({name:title,task:'Сымды сәйкес ұшқа жалға.',pairs:[[q.prompt,'',q.id]],options:q.choices}));
   if(key==='span')return qs.map(q=>({title, id:q.id, prompt:q.prompt,words:q.parts.length?q.parts:q.choices[0].split(/\s+/),order:(q.parts.length?q.parts:q.choices[0].split(/\s+/)).map((_,i)=>i).reverse(),hints:[retry]}));
   if(key==='magnet')return [{name:title,items:qs.map(q=>{
@@ -98,14 +110,17 @@ export function runMission({card,work,id,answers,el,button,rpc,save,route,showEr
   const frame=el('iframe','','live-game-frame');
   frame.setAttribute('allowfullscreen','');
   const caption=el('strong',work.topic),clock=el('span');
-  bar.append(caption,clock,button('Шығу',route,true));
+  const deadline=Date.parse(work.closes);
+  bar.append(caption);
+  if(Number.isFinite(deadline))bar.append(clock);
+  bar.append(button('Шығу',route,true));
   layer.append(bar,frame);card.replaceChildren(layer);
   let disposed=false,token=null,active=false;
   const cleanup=()=>{disposed=true;active=false;frame.remove();clearInterval(tick);window.removeEventListener('message',complete);};
-  const tick=setInterval(()=>{
+  const tick=Number.isFinite(deadline)?setInterval(()=>{
     const seconds=Math.max(0,Math.ceil((Date.parse(work.closes)-Date.now())/1000));
     clock.textContent=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
-  },250);
+  },250):undefined;
   let current;
   const next=async()=>{
     if(disposed)return;
@@ -118,7 +133,7 @@ export function runMission({card,work,id,answers,el,button,rpc,save,route,showEr
     }
     const {key,questions}=current;
     const pendingQuestions=questions.filter(q=>!answers[q.id]);
-    const res=await fetch(new URL('./games/'+key+'.html?v=1',import.meta.url));
+    const res=await fetch(new URL('./games/'+key+'.html?v=kazakh-8',import.meta.url));
     if(!res.ok)throw new Error('Ойынды жүктеу мүмкін болмады.');
     const source=gameSource(key,await res.text(),dataFor(key,pendingQuestions,work.topic));
     if(disposed)return;

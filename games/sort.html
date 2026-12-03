@@ -44,7 +44,7 @@ h1,h2,p{margin:0}h1{font-size:clamp(25px,4vw,43px);line-height:1.05;letter-spaci
 .primary{margin-top:21px;padding:12px 21px;border-radius:14px;border:1px solid #f4ffc2;background:#eaff87;color:#17332d;font-weight:900;box-shadow:0 5px #82a646}.primary:hover{background:#f9ffc2}
 @media(max-width:520px){.top{padding-block:15px}.shell{gap:12px}.head{grid-template-columns:1fr;padding:14px;border-radius:18px}.hud{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px 9px}.hud-label{grid-column:1/-1;margin:0}.stars{margin:0}.arena{gap:15px}.rack{gap:7px}.slot{height:46px}.board{padding:10px}.boxes{padding-bottom:6px}.box{min-height:113px;grid-template-rows:34px 1fr}.mouth{height:33px}.face{padding-block:6px}.feedback{min-height:36px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01s!important;transition-duration:.01s!important}}
-</style>
+.rack{grid-template-columns:repeat(auto-fit,minmax(min(100%,135px),1fr))}.slot{display:flex;height:auto;min-height:52px}.slot .card{height:auto;min-height:52px;padding:8px;line-height:1.25;text-align:center;overflow-wrap:anywhere;word-break:break-word}.box-name{max-width:100%;overflow-wrap:anywhere;line-height:1.2}.face{min-width:0;padding-inline:12px}.box{min-width:0}.box:nth-child(3){--rim:#f8ce86;--edge:#8f5831}.box:nth-child(4){--rim:#b5e9a1;--edge:#526a3a}@media(max-width:520px){.rack{grid-template-columns:repeat(auto-fit,minmax(min(100%,100px),1fr))}.slot .card{font-size:15px}.box-name{font-size:15px}}</style>
 </head>
 <body>
 <main class="world" id="world">
@@ -154,7 +154,7 @@ function render() {
  boxes.replaceChildren();
  const data = levels[level];
  get("stage").textContent = (level+1) + " / " + levels.length + " КЕЗЕҢ · " + data.name;
- get("instruction").textContent = "Зат есімдерді тиісті қораптарға орналастыр.";
+ get("instruction").textContent = "Сөздерді тиісті қораптарға орналастыр.";
  cards = data.words.map(([word,category,why]) => {
   const slot = document.createElement("div");
   slot.className = "slot";
@@ -305,7 +305,7 @@ function showEnd() {
  get("dialog-title").textContent = final ? "Ойын аяқталды!" : "Кезең аяқталды!";
  get("dialog-text").textContent = final
   ? "Дәлдік: "+accuracy()+". Дұрыс: "+total+". Қате: "+errors+"."
-  : levels[level].name + " тақырыбындағы 6 сөз өз орнында.";
+  : levels[level].name + " кезеңі аяқталды.";
  if(final) firstGrade.finish(total,errors,get("dialog-text"));
  next.textContent = final ? "Қайта ойнау" : "Келесі кезең →";
  overlay.hidden = false;
