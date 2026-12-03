@@ -801,13 +801,27 @@ function assignmentForm(card, group, loadMaterials) {
   const newGroup=()=>String(Date.now())+Math.random().toString(36).slice(2,7);
   function syncSequence(){
     itinerary.replaceChildren();
-    sequence.forEach((key,i)=>{
+    const stages=[];
+    for(let i=0;i<sequence.length;){
+      const start=i,group=sortGroups[i],key=sequence[i];
+      while(i<sequence.length&&sortGroups[i]===group)i++;
+      stages.push({start,end:i,group,key});
+    }
+    stages.forEach(({start,end,group,key},index)=>{
       const li=el('li','','game-stage-row');
-      li.append(el('strong',(i+1)+'. '+missions[key][0]+(sortGroups[i]===sortGroups[i-1]?' · сөз '+(sequence.slice(0,i+1).filter((_,j)=>sortGroups[j]===sortGroups[i]).length):'')));
+      li.append(el('strong',(index+1)+'. '+missions[key][0]+(end-start>1?' · '+(end-start)+' сөз':'')));
       const actions=el('div','','game-stage-actions');
-      const up=button('Жоғары',()=>{if(i){[sequence[i],sequence[i-1]]=[sequence[i-1],sequence[i]];[sortGroups[i],sortGroups[i-1]]=[sortGroups[i-1],sortGroups[i]];changed();}},true);up.disabled=!i;up.setAttribute('aria-label',missions[key][0]+' кезеңін жоғары жылжыту');
-      const down=button('Төмен',()=>{if(i<sequence.length-1){[sequence[i],sequence[i+1]]=[sequence[i+1],sequence[i]];[sortGroups[i],sortGroups[i+1]]=[sortGroups[i+1],sortGroups[i]];changed();}},true);down.disabled=i===sequence.length-1;
-      const remove=button('✕ Алып тастау',()=>{const group=sortGroups[i];sequence.splice(i,1);sortGroups.splice(i,1);if(!sortGroups.includes(group))delete sortSettings[group];changed();},true);
+      const move=direction=>{
+        const other=stages[index+direction];if(!other)return;
+        const entries=sequence.splice(start,end-start),ids=sortGroups.splice(start,end-start);
+        const target=direction<0?other.start:other.end-(end-start);
+        sequence.splice(target,0,...entries);sortGroups.splice(target,0,...ids);changed();
+      };
+      const up=button('Жоғары',()=>move(-1),true);up.disabled=!index;
+      const down=button('Төмен',()=>move(1),true);down.disabled=index===stages.length-1;
+      const remove=button('✕ '+missions[key][0]+' ойынын алу',()=>{
+        sequence.splice(start,end-start);sortGroups.splice(start,end-start);delete sortSettings[group];changed();
+      },true);
       actions.append(up,down,remove);li.append(actions);itinerary.append(li);
     });
     if(mode.value==='game'){format.value=sequence[0]||'';count.value=sequence.length||'';count.readOnly=true;}else count.readOnly=false;
@@ -985,7 +999,7 @@ function assignmentForm(card, group, loadMaterials) {
     for(const control of [mode,topic,difficulty,count])if(!control.reportValidity())return;
     if(!format.value)throw new Error('Алдымен ойындарды таңдаңыз.');
     questions.length=0;list.replaceChildren();curriculum.replaceChildren();sources.replaceChildren();rule.value='Ойын тапсырмаларын орындаңыз.';
-    sequence.forEach((key,i)=>{const labels=key==='sort'?sortSettings[sortGroups[i]]:[];addQuestion({prompt:'',choices:labels||[],answer:'',explanation:''});for(const input of Object.values(questions[i]))input.readOnly=false;});
+    sequence.forEach((key,i)=>{const labels=key==='sort'?sortSettings[sortGroups[i]]:[];addQuestion({prompt:'',choices:labels||[],answer:'',explanation:'Ойын ережесін дұрыс орындау.'});for(const input of Object.values(questions[i]))input.readOnly=false;});
     draftContext=context();editor.open=true;updateDraftState();persistDraft();editor.scrollIntoView({behavior:'smooth',block:'start'});
   },true);manual.hidden=true;
   draft.prepend(curriculum);
