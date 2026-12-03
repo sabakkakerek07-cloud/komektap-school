@@ -925,7 +925,7 @@ function assignmentForm(card, group, loadMaterials) {
           const key=batch.split(':')[0];
           const indexes=batches.map((value,i)=>value===batch?i:-1).filter(i=>i>=0);
           const labels=key==='sort'?sortSettings[sortGroups[indexes[0]]]:null;
-          const instruction=missions[key][1]+(labels?' Әр сөзді тек мына қораптардың біріне жікте: '+labels.join(', ')+'. choices тек осы қорап атаулары болсын, answer қорап атауымен дәл сәйкес болсын.':'');
+          const instruction=missions[key][1]+(labels?' prompt өрісінде тек сұрыпталатын бір сөз болсын, сөйлем жазба. Әр сөзді тек мына қораптардың біріне жікте: '+labels.join(', ')+'. choices тек осы қорап атаулары болсын, answer қорап атауымен дәл сәйкес болсын.':'');
           const part=await make(instruction,indexes.length);
           if(labels)for(const q of part.questions){if(!labels.includes(q.answer?.trim()))throw new Error('ЖИ қорап атауларын сақтамады. Сұрыптау сөздерін қолмен түзетіңіз немесе қайта генерациялаңыз.');q.choices=[...labels];}
           if(part.questions.length!==indexes.length)throw new Error('Кезең саны сәйкес келмеді. Қайта генерациялаңыз.');
