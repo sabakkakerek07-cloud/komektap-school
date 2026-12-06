@@ -337,7 +337,11 @@ function materialFiles(card, group) {
     message.textContent = 'Файл жүктелді. Мәтіні тапсырма құрастыруға дайын.';
   }), listing);
   refresh().catch(() => listing.replaceChildren(el('p','Файл қоймасына қосылу мүмкін болмады.')));
-  function decode(key) { return decodeURIComponent(filename(key).replaceAll('@','%')); }
+  function decode(key) {
+    const name=filename(key)||key;
+    try{return decodeURIComponent(name.replaceAll('@','%'))}
+    catch{return name}
+  }
   return async topic => {
     const documents = [];
     for (const row of await files()) {
@@ -1042,8 +1046,6 @@ function assignmentForm(card, group, loadMaterials, onPublished) {
         prompt: q.prompt.value + (mode.value==='game' && ['span','magnet'].includes(sequence[index])?'\n◇ '+JSON.stringify(q.answer.value.trim().split(sequence[index]==='span'?/\s+/:/\s*\+\s*/).sort((x,y)=>x.localeCompare(y))):''), answer: selectedFormat === 'survey' ? 'Қатысу' : mode.value==='game'&&sequence[index]==='magnet'?q.answer.value.replace(/\s*\+\s*/g,'+').trim():mode.value==='game'&&sequence[index]==='span'?q.answer.value.trim().replace(/\s+/g,' '):q.answer.value,
         explanation: q.explanation.value, choices: q.choices.value.split('\n').map(item => mode.value==='game'&&sequence[index]==='magnet'?item.trim().replace(/\s*\+\s*/g,'+'):mode.value==='game'&&sequence[index]==='span'?item.trim().replace(/\s+/g,' '):item.trim()).filter(Boolean),
       })) });
-    localStorage.removeItem(draftKey);
-    sessionStorage.setItem('komektap-tab:'+session.user.id+':'+group.id+':Тапсырмалар|Жаңа тапсырма|Оқушылар|Ата-аналар|Оқу материалдары','0');
     form.reset();
     sequence.splice(0);
     sortGroups.splice(0);
@@ -1053,10 +1055,12 @@ function assignmentForm(card, group, loadMaterials, onPublished) {
     closes.clear();
     draftContext = undefined;
     syncMode();
-    changed();
-    localStorage.removeItem(draftKey);
-    await onPublished();
+    syncSequence();
+    updateDraftState();
+    try{localStorage.removeItem(draftKey)}catch{}
     message.textContent = 'Тапсырма жарияланды.';
+    try{await onPublished()}
+    catch{message.textContent='Тапсырма жарияланды. Тізімді жаңарту үшін «Тапсырмалар» бөліміне өтіңіз.'}
   });
 
   const mode=field(form,'1. Орындау тәсілі',{options:{'':'Таңдаңыз',standard:'Кәдімгі тапсырма',game:'Ойын арқылы'}});
@@ -1172,6 +1176,10 @@ function assignmentForm(card, group, loadMaterials, onPublished) {
     if(busy)return;
     for(const control of [mode,topic,difficulty,count]) if(!control.reportValidity())return;
     if(!format.value)throw new Error('Тапсырма форматын немесе ойын үлгісін таңдаңыз.');
+    const rowIndex=row?questions.indexOf(row):-1;
+    const partialSort=row&&amount===1&&mode.value==='game'&&sequence[rowIndex]==='sort';
+    const expectedBoxes=partialSort?questions[rowIndex].choices.value.split('\n').map(x=>x.trim()).filter(Boolean):null;
+    const expectedCount=row?amount:Number(count.value);
     const expected = context();
     const currentTopic = topic.value.trim();
     const difficultyLabel = difficulty.selectedOptions[0].textContent;
@@ -1195,12 +1203,15 @@ function assignmentForm(card, group, loadMaterials, onPublished) {
         for(const batch of new Set(batches)){
           const key=batch.split(':')[0];
           const indexes=batches.map((value,i)=>value===batch?i:-1).filter(i=>i>=0);
-          const instruction=missions[key][1]+(key==='wire'?' prompt тек қысқа атау, сұрақ емес. Әр үш жұп бірмәнді, жауаптары әртүрлі болсын. Мысалы қала — Алматы, өзен — Ертіс, тау — Алатау.':'')+(key==='sort'?' Осы ойынға бірдей санаттардан тұратын қораптарды өзің анықта. Барлық '+indexes.length+' сөзге бірдей 2–4 қорап атауын choices өрісіне жаз. prompt өрісінде тек бір ғана сұрыпталатын сөз болсын. answer сол қорап атауының бірімен дәл сәйкес келсін. Сөздер тақырыпқа сай, қызықты әрі 5–11 сыныпқа лайық болсын.':'');
+          const instruction=missions[key][1]+(key==='wire'?' prompt тек қысқа атау, сұрақ емес. Әр үш жұп бірмәнді, жауаптары әртүрлі болсын. Мысалы қала — Алматы, өзен — Ертіс, тау — Алатау.':'')+(key==='sort'?' Барлық '+indexes.length+' сөзге бірдей 2–4 санатты choices өрісіне жаз. prompt өрісінде бір сөз, answer өрісінде санаттардың бірі болсын.':'')
+            +(expectedBoxes?' Мына санаттарды өзгертпей пайдалан: '+expectedBoxes.join(', ')+'.':'');
           const part=await make(instruction,indexes.length,key);
           if(key==='sort'){
             const boxes=part.questions[0]?.choices || [];
             if(!part.questions.length||part.questions.some(q=>!validSortCard(q.prompt,q.choices,q.answer)||q.choices.join('|')!==boxes.join('|')))
               throw new Error('ЖИ сұрыптауға сай карточкалар құра алмады. Қайта жасап көріңіз.');
+            if(expectedBoxes&&JSON.stringify([...expectedBoxes].sort())!==JSON.stringify([...boxes].sort()))
+              throw new Error('Жаңа сөз бұрынғы санаттарға сай құрастырылмады. Қайта байқап көріңіз.');
           }
           if(part.questions.length!==indexes.length)throw new Error('Кезең саны сәйкес келмеді. Қайта генерациялаңыз.');
           result=result||part;indexes.forEach((idx,j)=>ordered[idx]=part.questions[j]);
@@ -1208,8 +1219,10 @@ function assignmentForm(card, group, loadMaterials, onPublished) {
         result={...result,questions:ordered};
       }else result=await make(taskKinds[kind],row?1:Number(count.value));
       if (expected !== context()) throw new Error('Тапсырма параметрлері өзгерді. Қайта генерациялаңыз.');
+      if(!Array.isArray(result.questions)||result.questions.length!==expectedCount)
+        throw new Error('Жауаптағы тапсырма саны сәйкес келмеді. Қайта байқап көріңіз.');
       if (row) {
-        result.questions.forEach((item,j)=>fillQuestion(questions[questions.indexOf(row)+j],item));
+        result.questions.forEach((item,j)=>fillQuestion(questions[rowIndex+j],item));
       } else {
         questions.length = 0;
         list.replaceChildren();
@@ -1245,7 +1258,7 @@ function assignmentForm(card, group, loadMaterials, onPublished) {
     const seen=new Set();
     for(let i=0;i<questions.length;i++){
       const key=sequence[i],q=questions[i],p=q.prompt.value.trim(),a=q.answer.value.trim(),opts=q.choices.value.split('\n').map(x=>x.trim()).filter(Boolean);
-      if(!sortGroups[i].startsWith('v3'))throw Error('Ескі жобадағы ойындарды қайта таңдаңыз.');
+      if(!sortGroups[i]?.startsWith('v3'))throw Error('Ескі жобадағы ойындарды қайта таңдаңыз.');
       if(!p||p.length>170||!a||!opts.includes(a)||new Set(opts).size!==opts.length||seen.has(JSON.stringify([key,p,a]))||
           key==='catchword'&&(opts.length>4||opts.some(x=>x.length>18||/\s/.test(x)))||
           key==='room'&&opts.some(x=>x.length>32)||
@@ -1267,10 +1280,13 @@ function assignmentForm(card, group, loadMaterials, onPublished) {
   async function previewGame(){
     validateGames();
     const active=questions.map((q,i)=>({id:String(i+1),prompt:q.prompt.value+(['span','magnet'].includes(sequence[i])?'\n◇ '+JSON.stringify(q.answer.value.trim().split(sequence[i]==='span'?/\s+/:/\s*\+\s*/).sort((a,b)=>a.localeCompare(b))):''),choices:q.choices.value.split('\n').filter(Boolean)}));
-    const previewCard=panel('Ойын көрінісі');
-    const overlay=el('div','','game-preview-overlay');overlay.append(previewCard);document.body.append(overlay);
-    const closes='infinity';
+    const revision=navigationRevision;
     const {runMission}=await import('./mission.mjs?v=school8');
+    if(revision!==navigationRevision)return;
+    const overlay=el('div','','game-preview-overlay');
+    const previewCard=panel('Ойын көрінісі',overlay);
+    document.body.append(overlay);
+    const closes='infinity';
     const answers={};
     let cleanup=()=>{};
     const close=()=>{cleanup();overlay.remove();};
@@ -1385,7 +1401,10 @@ async function openWork(id) {
   area.replaceChildren(...(notices ? [notices] : []));
   if(work.rule.startsWith('Ойын бағыты')&&!confirm('Алғашқы әрекеттер бағаланады. Қателер дәлдікті төмендетеді. Мерзім біткенде орындалмаған бөлікке ұпай берілмейді. Бастайсыз ба?'))return route('assignments');
   const card = panel(work.topic);
-  card.append(el('p', work.rule, 'rule'));
+  const rule=work.rule.startsWith('Ойын бағыты · ')
+    ?work.rule.split('\n').filter((line,index)=>index>0&&!(index===1&&line.startsWith('Ойын топтары · '))).join('\n')
+    :work.rule;
+  if(rule)card.append(el('p',rule,'rule'));
   const counter = el('p', '', 'timer');
   card.append(counter);
   const answers = work.answers;
@@ -1415,7 +1434,7 @@ async function openWork(id) {
     const operation = pending.then(async () => {
       work.revision = await rpc('save', { p_id: id, p_revision: work.revision, p_answers: snapshot, p_submit: final });
       if(!isGame&&JSON.stringify(readBackup()?.answers)===JSON.stringify(snapshot))clearBackup();
-      message.textContent=final?'Жұмыс тапсырылды.':'Серверде сақталды.';
+      if(revision===navigationRevision)message.textContent=final?'Жұмыс тапсырылды.':'Серверде сақталды.';
     });
     pending = operation.catch(showError);
     return operation;
