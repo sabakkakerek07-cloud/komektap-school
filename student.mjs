@@ -58,10 +58,13 @@ function navigation(role) {
   mainLinks.replaceChildren();
   sectionLinks.replaceChildren();
   if (!role) return;
-  for (const [key, label] of [['home','Басты бет'],['classes',role === 'guardian' ? 'Балалар' : 'Сыныптар'],['assignments','Тапсырмалар'],['results','Нәтижелер'],['notifications','Хабарламалар'],['profile','Профиль']]) {
+  for (const [key, label] of [['home','Басты бет'],['classes',role === 'guardian' ? 'Балалар' : 'Сыныптар'],['assignments','Тапсырмалар'],...(role==='teacher'?[['learners','Оқушыларым'],['parents','Ата-аналар']]:[['family',role==='student'?'Ата-ананы қосу':'Баламды қосу']]),['chat','Хабарлар'],['results','Нәтижелер'],['notifications','Хабарламалар'],['profile','Профиль']]) {
     const link = button(label, () => {
       if (view === key && area.children.length) { if (!wide.matches) menu.open=false; return; }
       if (key === 'profile') return settings();
+      const tab={learners:2,parents:3,assignments:0}[key];
+      const tabs=area.querySelector('.portal-tabs');
+      if(tab!=null&&tabs&&!area.classList.contains('loading')){tabs.children[tab].click();return;}
       return route(key);
     }, true);
     link.dataset.view = key;
@@ -93,6 +96,7 @@ const monthNames=['қаңтар','ақпан','наурыз','сәуір','ма�
 const iconPaths={
  home:'M3 11l9-8 9 8M5 10v11h5v-7h4v7h5V10', folder:'M3 5h7l2 2h9v13H3z',chart:'M4 3v17h17M9 16v-5m5 5V6m5 10V9',exit:'M11 4H4v16h7m-1-8h11m-5-5 5 5-5 5',game:'M6 6h12l4 12-2 2-5-4H9l-5 4-2-2zM6 11h4m-2-2v4m7-2h1m2-2h1',
  plus:'M12 5v14M5 12h14',search:'M21 21l-5-5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0',
+ chat:'M3 4h18v13H9l-5 4v-4H3zM7 9h10',
  calendar:'M4 5h16v16H4zM8 3v4m8-4v4M4 10h16',
  spark:'M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z',
  save:'M5 3h12l4 4v14H3V3zM7 3v6h10V3M7 21v-8h10v8',
@@ -112,7 +116,7 @@ function icon(name){
  const p=document.createElementNS(svg.namespaceURI,'path');p.setAttribute('d',iconPaths[name]||iconPaths.arrow);svg.append(p);return svg;
 }
 function buttonIcon(label){
- const mapped={'Басты бет':'home','Сыныптар':'folder','Балалар':'user','Тапсырмалар':'book','Нәтижелер':'chart','Шығу':'exit','Жаңа тапсырма':'plus','Оқу материалдары':'book'};
+ const mapped={'Баламды қосу':'user','Оқушыларым':'user','Хабарлар':'chat','Басты бет':'home','Сыныптар':'folder','Балалар':'user','Тапсырмалар':'book','Нәтижелер':'chart','Шығу':'exit','Жаңа тапсырма':'plus','Оқу материалдары':'book'};
  if(mapped[label])return mapped[label];
  return /іздеу/.test(label)?'search':/Жою|тастау/.test(label)?'trash':/өзгер|өңдеу|Өңдеу/.test(label)?'edit':/оралу|Алдыңғы/.test(label)?'back':/Генера|генера/.test(label)?'spark':/Сақтау|сақтау/.test(label)?'save':/қосу|ашу/.test(label)?'plus':/Профиль|Оқушы|Ата-ана/.test(label)?'user':/күн|Күн|Бүгін|Ертең|Уақыт/.test(label)?'calendar':/Хабар/.test(label)?'bell':null;
 }
@@ -151,10 +155,10 @@ function schoolSelection(parent,school,role,initial=''){
  async function refresh(){const token=++generation;teacher.replaceChildren(new Option('Ізделуде…',''));try{const rows=await rpc('teacher_directory',{p_school:school.value});if(token!==generation)return;teacher.replaceChildren(new Option('Мұғалімді таңдаңыз',''));for(const row of rows)teacher.add(new Option(row.name,row.name));if(!rows.length)teacher.add(new Option('Мұғалім әлі тіркелмеген','pending'));const previous=initial.split(' · ').slice(1).join(' · ');if(rows.some(r=>r.name===previous))teacher.value=previous;}catch(e){showError(e);teacher.replaceChildren(new Option('Тізімді қайта жүктеңіз',''));}}
  school.addEventListener('change',refresh);
  const free=field(parent,'Қосымша мәлімет');
- function update(){const student=role()==='student';wrap.hidden=!student;grade.required=teacher.required=student;free.parentElement.hidden=student;free.required=!student;free.parentElement.firstChild.textContent=role()==='guardian'?'Балаңыздың толық аты-жөні':'Сабақ беретін сыныптар';}
+ function update(){const student=role()==='student';wrap.hidden=!student;grade.required=teacher.required=student;free.parentElement.hidden=role()!== "teacher";free.required=role()==="teacher";free.parentElement.firstChild.textContent=role()==='guardian'?'Балаңыздың толық аты-жөні':'Сабақ беретін сыныптар';}
  free.value=initial;const match=initial.match(/^(\d+)-сынып/);if(match)grade.value=match[1];
  update();if(school.value)refresh();
- return {get value(){return role()==='student'?grade.value+'-сынып · '+(teacher.value==='pending'?'Мұғалім кейін қосады':teacher.value):free.value},update,refresh};
+ return {get value(){return role()==='student'?grade.value+'-сынып · '+(teacher.value==='pending'?'Мұғалім кейін қосады':teacher.value):role()==='guardian'?'Отбасылық байланыс':free.value},update,refresh};
 }
 
 function panel(heading, target = area) {
@@ -262,7 +266,8 @@ function tabs(items, preferred) {
 
       card.hidden = !active;
     }
-    markView('assignments');
+    const name=sections.find(t=>t.card===selected).label;
+    markView(name==='Оқушылар'?'learners':name==='Ата-аналар'?'parents':'assignments');
   }
   if (sections.length) activate(sections.find(s=>s.label===preferred)?.card ?? sections[Number(sessionStorage.getItem(tabKey))]?.card ?? sections[0].card);
   return bar;
@@ -403,7 +408,7 @@ function signIn(mode = 'login') {
 }
 
 async function settings(recovery = false) {
-  const revision = ++navigationRevision;
+  const revision = ++navigationRevision;area.loading=null;area.classList.remove('loading');
   workCleanup();
   sectionLinks.replaceChildren();
   markView('profile');
@@ -506,7 +511,7 @@ function showCalendar(card, rows, student, onArchive, onEdit) {
     item.append(el('h3', row.topic), el('p', dates(row)));
     if (student) {
       item.append(el('span', statuses[row.status], 'task-status'));
-      if (row.status === 'open') item.append(button('Орындау', () => openWork(row.id)));
+      if (row.status === 'open') item.append(button('Орындау / жалғастыру', () => openWork(row.id)));
     }
     if (row.student_count != null) {
       item.append(el('p', 'Жауап бергені: ' + row.answered_count + ' / ' + row.student_count +
@@ -574,23 +579,23 @@ async function showResults(preloaded, existingCard) {
   if (existingCard) card.replaceChildren(el('h2', 'Нәтижелер мен қатемен жұмыс'));
   card.classList.add('results-panel');
   if (!rows.length) {card.append(el('p','Әзірше нәтиже жоқ. Бағаланған тапсырмалар осы жерде көрінеді.'));return card;}
-  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Qyzylorda' });
-  const day = new Date(today + 'T00:00:00+05:00');
-  const monday = new Date(day.getTime() - ((day.getUTCDay() + 7) % 7) * 86400000);
-  const average = scores => (scores.reduce((sum, row) => sum + Number(row.score), 0) / scores.length).toFixed(1);
-  const metrics = el('div', '', 'metrics');
-  const week = rows.filter(row => Date.parse(row.closes) >= monday.getTime());
-  for (const [label, scores] of [['Жалпы орташа балл', rows], ['Осы апта', week]]) {
-    const tile = el('div');
-    tile.append(el('span', label), el('strong', scores.length ? average(scores) + ' / 10' : '—'));
-    metrics.append(tile);
+  const filters=el('div','','dashboard-filters');card.append(filters);
+  const stamp=r=>new Date(r.opens).toLocaleString('kk-KZ',{timeZone:'Asia/Qyzylorda'});
+  const keys=['class_id','homework_id','student'];
+  const pick=keys.map((k,i)=>field(filters,['Сынып','Тапсырма','Оқушы'][i],{options:{'':'Барлығы'}}));
+  function populate(from){
+   for(let i=from;i<3;i++){
+    pick[i].replaceChildren(new Option('Барлығы',''));
+    const entries=new Map(rows.filter(r=>pick.slice(0,i).every((p,j)=>!p.value||r[keys[j]]===p.value)).map(r=>[r[keys[i]],[r.class_name,r.topic+' · '+stamp(r),r.student_name][i]]));
+    for(const [id,title] of entries)pick[i].add(new Option(title,id));
+   }
   }
-  card.append(metrics);
+  populate(0);pick.forEach((p,i)=>p.onchange=()=>{populate(i+1);filter.onchange()});
   const filter = field(card, 'Нәтижелерді көрсету', {options:{all:'Барлық жұмыс',pending:'Растау күтілуде',confirmed:'Расталған'}});
   filter.onchange = () => {
     let count = 0;
     for (const entry of card.querySelectorAll('.portal-result')) {
-      entry.hidden = filter.value !== 'all' && filter.value !== entry.dataset.state;
+      entry.hidden = pick.some((p,j)=>p.value&&entry.record[keys[j]]!==p.value)|| filter.value !== 'all' && filter.value !== entry.dataset.state;
       if (!entry.hidden) count++;
     }
     empty.hidden = Boolean(count) || !rows.length;
@@ -601,9 +606,11 @@ async function showResults(preloaded, existingCard) {
   for (const row of rows) {
     const item = el('details', '', 'portal-result');
     item.dataset.state = row.confirmed ? 'confirmed' : 'pending';
+    item.record=row;
     const head = el('summary');
-    head.append(el('strong',row.topic),el('span',[row.student_name,row.attempted === false ? 'Орындалмады' : ''].filter(Boolean).join(' · ')),el('b',row.score + ' / 10'));
+    head.append(el('strong',row.topic),el('span',[row.class_name,stamp(row),row.student_name,row.attempted === false ? 'Орындалмады' : ''].filter(Boolean).join(' · ')),el('b',row.score + ' / 10'));
     item.append(head,el('p',row.confirmed ? 'Мұғалім растады' : 'Растау күтілуде'));
+    row.games?.forEach((g,i)=>item.append(el('p',(i+1)+'. '+missions[g.kind]?.[0]+' · '+g.pct+'% · Қате: '+g.errors)));
     if (Array.isArray(row.feedback)) {
       for (const [index,answer] of row.feedback.entries()) {
         const part = el('article','','feedback-question');
@@ -693,7 +700,7 @@ async function teacher(next, revision) {
   const groups = await rpc('classes');
   if (revision !== navigationRevision) return;
   const previous=groups.find(g=>g.id===sessionStorage.getItem('komektap-class:'+session.user.id));
-  if(previous && next==='assignments') return classroom(previous);
+  if(['assignments','learners','parents'].includes(next)&&groups.length)return classroom(previous||groups[0],next,groups);
   const card = panel('Сыныптар');
   card.append(el('p', 'Сыныпты таңдаңыз. Қосымша әрекеттер қажет болғанда ғана ашылады.'));
   const classList = el('div', '', 'portal-class-list');
@@ -709,7 +716,7 @@ async function teacher(next, revision) {
   const name = field(form, 'Сынып атауы');
   const grade = field(form, 'Сынып деңгейі', { options: grades });
   form.append(submit);
-  const archive = reveal(card, 'Жойылғандарды көру және қалпына келтіру');
+  const archive=reveal(card,'Тапсырмалар архиві');
   async function restore(kind, id) {
     await rpc('archive', {p_kind:kind, p_id:id, p_restore:true});
     await refreshClasses();
@@ -732,15 +739,19 @@ async function teacher(next, revision) {
       edit.form.append(edit.submit);
       item.prepend(button(group.name + ' · ' + group.grade + '-сынып', () => classroom(group), true));
       actions.append(button('Сыныпты өшіру', async () => {
-        if (!confirm('«' + group.name + '» сыныбын мұрағатқа жібересіз бе? Кейін қалпына келтіруге болады.')) return;
-        await rpc('archive', {p_kind:'class',p_id:group.id,p_restore:false});
+        const label=await rpc('remove_class',{c:group.id});
+        if(prompt(label+' · Сынып, материалдар, хаттар және бағалар біржола өшеді. Растау үшін ӨШІРУ деп жазыңыз.')!=='ӨШІРУ')return;
+        const bucket=client.storage.from('class-materials');
+        for(;;){const {data,error}=await bucket.list(group.id);if(error)throw error;if(!data.length)break;
+          const removed=await bucket.remove(data.map(x=>group.id+'/'+x.name));if(removed.error||!removed.data?.length)throw removed.error||Error('Файл өшірілмеді.');}
+        await rpc('remove_class',{c:group.id,confirmation:label});
         await refreshClasses();
-        message.replaceChildren(document.createTextNode('Сынып мұрағатталды. '),button('Қайтару',()=>restore('class',group.id),true));
+        message.textContent='Сынып өшірілді.';
       }, true));
       classList.append(item);
     }
     if (!rows.length) classList.append(el('p','Әзірше сынып ашылған жоқ.'));
-    for (const [kind, entries] of [['class',archived.classes || []],['homework',archived.homework || []]]) {
+    for (const [kind, entries] of [['homework',archived.homework || []]]) {
       for (const row of entries) {
         const line = el('div','','portal-archive-row');
         line.append(el('span', kind==='class' ? row.name+' · '+row.grade+'-сынып' : row.class_name+' · '+row.topic),
@@ -814,9 +825,9 @@ function personLookup(form, group, role) {
   };
 }
 
-async function classroom(group) {
+async function classroom(group,next='assignments',groups=null) {
   const revision = ++navigationRevision;
-  markView('assignments');
+  markView(next);area.replaceChildren(el('p','Жүктелуде…'));groups??=await rpc('classes');if(revision!==navigationRevision)return;
   sessionStorage.setItem('komektap-class:'+session.user.id,group.id);
   clearInterval(resultsRefresh);
   const [roster, materials, assignments] = await Promise.all([
@@ -824,6 +835,8 @@ async function classroom(group) {
   ]);
   if (revision !== navigationRevision) return;
   area.replaceChildren(button('Сыныптарға оралу', ()=>{sessionStorage.removeItem('komektap-class:'+session.user.id);return route('classes');}, true));
+  const choose=field(area,'Сынып',{options:Object.fromEntries(groups.map(g=>[g.id,g.name+' · '+g.grade+'-сынып']))});choose.value=group.id;
+  choose.onchange=()=>classroom(groups.find(g=>g.id===choose.value),view,groups).catch(showError);
   const card = panel(group.name + ' · ' + group.grade + '-сынып');
   const rosterCard = panel('Оқушылар', card);
   const learnerRows = el('div');
@@ -876,8 +889,10 @@ async function classroom(group) {
       },true));
       learnerRows.append(learnerItem);
       const parentItem = el('article','','card');
-      parentItem.append(el('h3',row.learner_name),el('p',row.guardian_email || 'Ата-ана бекітілмеген'));
-      if (row.guardian_email) parentItem.append(el('p',row.guardian_approved ? 'Расталған' : row.guardian_request ? 'Растауға дайын' : 'Байланыс расталмаған'));
+      parentItem.append(el('h3',row.guardian_name||'Ата-ана таңдалмаған'),el('p','Баласы — '+row.learner_name+' · '+group.name+' · '+group.grade+'-сынып'),el('p',row.guardian_email||''));
+      if(row.student)learnerItem.append(button('Хат жазу',()=>startChat(group.id,row.student),true));
+      if(row.guardian_approved)parentItem.append(button('Хат жазу',()=>startChat(group.id,row.guardian_request),true));
+      if (row.guardian_email) parentItem.append(el('p',row.guardian_approved ? 'Расталған' : row.guardian_request ? 'Растауға дайын' : 'Ата-ана мен оқушының өзара растауы күтіледі'));
       if (row.student && row.guardian_request && !row.guardian_approved)
         parentItem.append(button('Байланысты растау',async()=>{
           await rpc('approve_guardian',{p_roster:row.id});
@@ -959,7 +974,7 @@ async function classroom(group) {
   const tabBar = tabs([
     ['Тапсырмалар', assignmentCard], ['Жаңа тапсырма', composer],
     ['Оқушылар', rosterCard], ['Ата-аналар', parents], ['Оқу материалдары', resources],
-  ]);
+  ],next==='learners'?'Оқушылар':next==='parents'?'Ата-аналар':'Тапсырмалар');
   card.prepend(tabBar);
   const results = await rpc('report');
   if (revision === navigationRevision) noticeCenter(assignments, results, 'teacher');
@@ -988,20 +1003,15 @@ function assignmentForm(card, group, loadMaterials, onPublished) {
   const draftKey='komektap-draft-v2:'+session.user.id+':'+group.id;
   let restoring=true;
   const { form, submit } = formIn(card, 'Тапсырманы жариялау', async () => {
-    const timeless=mode.value==='game';
     const immediate=startMode.value==='now';
-    if(timeless){if(!immediate&&!opens.valid())return;}
-    else if(immediate){if(!minutesInput.reportValidity())return;}
-    else {
-      if(!opens.valid()||!closes.valid())return;
-      if(closes.value<=opens.value)throw new Error('Жабылу уақыты ашылудан кейін болуы керек.');
-      if(Date.parse(closes.value+'+05:00')<=Date.now())throw new Error('Аяқталу уақыты өтіп кетті. Жаңа уақыт қойыңыз немесе «Жариялағанда бірден ашу» таңдаңыз.');
-    }
+    if(!closes.valid()||(!immediate&&!opens.valid()))return;
+
     if (busy || draftContext !== context() || !questions.length) throw new Error('Алдымен тапсырманы генерациялаңыз.');
+    if(mode.value==='game')validateGames(true);
     if(mode.value==='game'&&questions.some((q,i)=>sequence[i]==='sort'&&!validSortCard(q.prompt.value,q.choices.value.split('\n'),q.answer.value)))throw new Error('Сұрыптау ойынының бұрынғы жобасын жаңадан жасаңыз. Карточкада бір сөз, қораптарда қысқа санат атаулары болуы керек.');
     const selectedFormat = baseFormat(format.value);
-    await rpc(immediate&&!timeless?'assign_now':'assign_generated', { p_class: group.id, p_topic: topic.value, p_rule: (mode.value==='game' ? 'Ойын бағыты · '+sequence.join(',')+'\nОйын топтары · '+sortGroups.join(',')+'\n' : '') + rule.value,
-      ...(timeless ? {p_opens:immediate?new Date().toISOString():new Date(opens.value+'+05:00').toISOString(),p_closes:'infinity'} : immediate?{p_minutes:Number(minutesInput.value)}:{p_opens: new Date(opens.value + '+05:00').toISOString(), p_closes: new Date(closes.value + '+05:00').toISOString()}),
+    await rpc('assign_generated', { p_class: group.id, p_topic: topic.value, p_rule: (mode.value==='game' ? 'Ойын бағыты · '+sequence.join(',')+'\nОйын топтары · '+sortGroups.join(',')+'\n' : '') + rule.value,
+      p_opens:immediate?'now':new Date(opens.value+'+05:00').toISOString(),p_closes:new Date(closes.value+'+05:00').toISOString(),
       p_format: selectedFormat, p_questions: questions.map((q,index) => ({
         prompt: q.prompt.value + (mode.value==='game' && ['span','magnet'].includes(sequence[index])?'\n◇ '+JSON.stringify(q.answer.value.trim().split(sequence[index]==='span'?/\s+/:/\s*\+\s*/).sort((x,y)=>x.localeCompare(y))):''), answer: selectedFormat === 'survey' ? 'Қатысу' : mode.value==='game'&&sequence[index]==='magnet'?q.answer.value.replace(/\s*\+\s*/g,'+').trim():mode.value==='game'&&sequence[index]==='span'?q.answer.value.trim().replace(/\s+/g,' '):q.answer.value,
         explanation: q.explanation.value, choices: q.choices.value.split('\n').map(item => mode.value==='game'&&sequence[index]==='magnet'?item.trim().replace(/\s*\+\s*/g,'+'):mode.value==='game'&&sequence[index]==='span'?item.trim().replace(/\s+/g,' '):item.trim()).filter(Boolean),
@@ -1043,7 +1053,7 @@ function assignmentForm(card, group, loadMaterials, onPublished) {
     }
     stages.forEach(({start,end,group,key},index)=>{
       const li=el('li','','game-stage-row');
-      li.append(el('strong',(index+1)+'. '+missions[key][0]+(end-start>1?' · '+(end-start)+' сөз':'')));
+      li.append(el('strong',(index+1)+'. '+missions[key][0]+' · 3 кезең'));
       const actions=el('div','','game-stage-actions');
       const move=direction=>{
         const other=stages[index+direction];if(!other)return;
@@ -1051,21 +1061,24 @@ function assignmentForm(card, group, loadMaterials, onPublished) {
         const target=direction<0?other.start:other.end-(end-start);
         sequence.splice(target,0,...entries);sortGroups.splice(target,0,...ids);changed();
       };
-      const up=button('Жоғары',()=>move(-1),true);up.disabled=!index;
-      const down=button('Төмен',()=>move(1),true);down.disabled=index===stages.length-1;
-      const remove=button('✕ '+missions[key][0]+' ойынын алу',()=>{
+      const order=field(actions,'Реті',{options:Object.fromEntries(stages.map((_,i)=>[i,i+1]))});order.value=index;order.onchange=()=>move(Number(order.value)-index);
+      const remove=button('× Жою',()=>{
         sequence.splice(start,end-start);sortGroups.splice(start,end-start);changed();
       },true);
-      actions.append(up,down,remove);li.append(actions);itinerary.append(li);
+      remove.classList.add("remove-game");remove.querySelector("svg")?.remove();actions.append(remove);li.append(actions);itinerary.append(li);
     });
+    for(const tile of gameGallery.querySelectorAll('[data-game]')){
+      const positions=stages.flatMap((g,i)=>g.key===tile.dataset.game?[i+1]:[]);
+      tile.dataset.positions=positions.join(', ');tile.setAttribute('aria-pressed',String(!!positions.length));
+    }
     if(mode.value==='game'){format.value=sequence[0]||'';count.value=sequence.length||'';count.readOnly=true;}else count.readOnly=false;
   }
   function changed(){syncSequence();updateDraftState();persistDraft();}
   for(const [key,game] of Object.entries(missions)){
     const choice=button('',()=>{
-      const n=key==='sort'?4:1;
+      const n=['sort','wire'].includes(key)?9:3;
       if(sequence.length+n>30)throw new Error('Ең көбі 30 сөз/кезең.');
-      const groupId=newGroup();
+      const groupId='v3'+newGroup();
       for(let i=0;i<n;i++){sequence.push(key);sortGroups.push(groupId);}
       changed();
     },true);
@@ -1081,7 +1094,7 @@ function assignmentForm(card, group, loadMaterials, onPublished) {
   function syncMode(reset=false){
     gameGallery.hidden=mode.value!=='game';format.parentElement.hidden=!gameGallery.hidden;
     count.parentElement.hidden=!gameGallery.hidden;count.disabled=!gameGallery.hidden;
-    editor.hidden=!gameGallery.hidden;rule.parentElement.hidden=!gameGallery.hidden;
+    editor.hidden=false;rule.parentElement.hidden=!gameGallery.hidden;
     generate.textContent=mode.value==='game'?'✦ Ойынды автоматты жасау':'Генерациялау';
     if(reset){format.value='';count.value='';}syncSequence();syncStart();}
   mode.addEventListener('change',()=>{syncMode(true);updateDraftState();});
@@ -1098,18 +1111,16 @@ function assignmentForm(card, group, loadMaterials, onPublished) {
   Object.assign(minutesInput,{min:'1',max:'240',step:'1',value:''});
   function syncStart(){
     const now=startMode.value==='now';
-    const timeless=mode.value==='game';
-    for(const [picker,hidden] of [[opens,now],[closes,now||timeless]]){picker.section.hidden=hidden;for(const input of picker.section.querySelectorAll('input,button'))input.disabled=hidden;}
-    minutesInput.parentElement.hidden=!now||timeless;minutesInput.disabled=!now||timeless;minutesInput.required=now&&!timeless;
-    durations.hidden=timeless;
-    timeNote.textContent=timeless?'Ойынның аяқталу мерзімі жоқ. Оқушы орындап тапсырғаннан кейін бағасы шығады.':now?'Уақыт «Тапсырманы жариялау» басылғанда басталады. Дайындауға кеткен уақыт есептелмейді. Барлық оқушыға бірдей мерзім беріледі.':'Күнтізбеден басталу және аяқталу уақытын таңдаңыз. Барлық оқушыға бірдей уақытта ашылады.';
+
+    for(const [picker,hidden] of [[opens,now],[closes,false]]){picker.section.hidden=hidden;for(const input of picker.section.querySelectorAll('input,button'))input.disabled=hidden;}
+    minutesInput.parentElement.hidden=minutesInput.disabled=true;
+    timeNote.textContent='Аяқталу күні мен уақытын көрсетіңіз (Қазақстан уақыты). Мерзім біткенде тапсырма жабылады.';
   }
   startMode.addEventListener('change',syncStart);
   const durations=el('div','','duration-options');durations.append(el('span','Ұзақтығы:'));
   for(const minutes of [15,30,45,60])durations.append(button(minutes+' минут',()=>{
-    if(startMode.value==='now'){minutesInput.value=String(minutes);form.dispatchEvent(new Event('input',{bubbles:true}));return;}
-    if(!opens.valid())return;
-    const date=new Date(new Date(opens.value+'+05:00').getTime()+minutes*60000+5*3600000);
+    if(startMode.value!=='now'&&!opens.valid())return;
+    const date=new Date((startMode.value==='now'?Date.now():Date.parse(opens.value+'+05:00'))+minutes*60000+5*3600000);
     closes.value=date.toISOString().slice(0,16);form.dispatchEvent(new Event('input',{bubbles:true}));
   },true));
   form.append(durations);syncStart();
@@ -1131,7 +1142,7 @@ function assignmentForm(card, group, loadMaterials, onPublished) {
     submit.disabled = !current || busy;
     for (const node of draft.querySelectorAll('button')) node.disabled = busy;
   }
-  async function requestDraft(row) {
+  async function requestDraft(row,amount=1) {
     if(busy)return;
     for(const control of [mode,topic,difficulty,count]) if(!control.reportValidity())return;
     if(!format.value)throw new Error('Тапсырма форматын немесе ойын үлгісін таңдаңыз.');
@@ -1152,13 +1163,13 @@ function assignmentForm(card, group, loadMaterials, onPublished) {
       const make=(instruction,n,gameKind)=>generateDraft({classId:group.id,topic:currentTopic,gameKind,format:'Қиындық: '+difficultyLabel+' · '+instruction,count:n,materials,replace:row?.prompt.value,mode:selectedFormat==='survey'?'survey':['test','match'].includes(selectedFormat)?'choice':'text'});
       let result;
       if(mode.value==='game'){
-        const keys=row?[sequence[questions.indexOf(row)]]:[...sequence];
+        const keys=row?sequence.slice(questions.indexOf(row),questions.indexOf(row)+amount):[...sequence];
         const ordered=new Array(keys.length);
-        const batches=keys.map((key,i)=>key==='sort'?'sort:'+sortGroups[row?questions.indexOf(row):i]:key);
+        const batches=keys.map((key,i)=>key+':'+sortGroups[row?questions.indexOf(row):i]);
         for(const batch of new Set(batches)){
           const key=batch.split(':')[0];
           const indexes=batches.map((value,i)=>value===batch?i:-1).filter(i=>i>=0);
-          const instruction=missions[key][1]+(key==='sort'?' Осы ойынға бірдей санаттардан тұратын қораптарды өзің анықта. Барлық '+indexes.length+' сөзге бірдей 2–4 қорап атауын choices өрісіне жаз. prompt өрісінде тек бір ғана сұрыпталатын сөз болсын. answer сол қорап атауының бірімен дәл сәйкес келсін. Сөздер тақырыпқа сай, қызықты әрі 5–11 сыныпқа лайық болсын.':'');
+          const instruction=missions[key][1]+(key==='wire'?' prompt тек қысқа атау, сұрақ емес. Әр үш жұп бірмәнді, жауаптары әртүрлі болсын. Мысалы қала — Алматы, өзен — Ертіс, тау — Алатау.':'')+(key==='sort'?' Осы ойынға бірдей санаттардан тұратын қораптарды өзің анықта. Барлық '+indexes.length+' сөзге бірдей 2–4 қорап атауын choices өрісіне жаз. prompt өрісінде тек бір ғана сұрыпталатын сөз болсын. answer сол қорап атауының бірімен дәл сәйкес келсін. Сөздер тақырыпқа сай, қызықты әрі 5–11 сыныпқа лайық болсын.':'');
           const part=await make(instruction,indexes.length,key);
           if(key==='sort'){
             const boxes=part.questions[0]?.choices || [];
@@ -1172,7 +1183,7 @@ function assignmentForm(card, group, loadMaterials, onPublished) {
       }else result=await make(taskKinds[kind],row?1:Number(count.value));
       if (expected !== context()) throw new Error('Тапсырма параметрлері өзгерді. Қайта генерациялаңыз.');
       if (row) {
-        fillQuestion(row, result.questions[0]);
+        result.questions.forEach((item,j)=>fillQuestion(questions[questions.indexOf(row)+j],item));
       } else {
         questions.length = 0;
         list.replaceChildren();
@@ -1204,12 +1215,36 @@ function assignmentForm(card, group, loadMaterials, onPublished) {
       persistDraft();
     }
   }
+  let reviewed='';
+  function validateGames(publishing){
+    const seen=new Set();
+    for(let i=0;i<questions.length;i++){
+      const key=sequence[i],q=questions[i],p=q.prompt.value.trim(),a=q.answer.value.trim(),opts=q.choices.value.split('\n').map(x=>x.trim()).filter(Boolean);
+      if(!sortGroups[i].startsWith('v3'))throw Error('Ескі жобадағы ойындарды қайта таңдаңыз.');
+      if(!p||p.length>170||!a||!opts.includes(a)||new Set(opts).size!==opts.length||seen.has(key+p+a)||
+          key==='catchword'&&(opts.length>4||opts.some(x=>x.length>18||/\s/.test(x)))||
+          key==='room'&&opts.some(x=>x.length>32)||
+          key==='span'&&!/^(\S+\s+){2,6}\S+$/.test(a)||
+          key==='magnet'&&!a.includes('+')||
+          key==='sort'&&!validSortCard(p,opts,a))throw Error((i+1)+'-тапсырманы тексеріңіз немесе қайта құрастырыңыз.');
+      seen.add(key+p+a);
+      if(key==='wire'&&i%3===0){
+        const pairs=questions.slice(i,i+3),values=pairs.map(q=>q.answer.value.trim());
+        if(new Set(values).size!==3||new Set(pairs.map(q=>q.prompt.value.trim())).size!==3||pairs.some(q=>q.prompt.value.length>28||q.answer.value.length>28))throw Error((i+1)+'-жұптан бастап үш қысқа, әртүрлі сәйкестік керек.');
+        for(const pair of pairs)pair.choices.value=values.join('\n');
+      }
+    }
+    const signature=JSON.stringify([context(),questions.map(q=>Object.values(q).map(x=>x.value))]);
+    if(publishing&&signature!==reviewed)throw Error('Алдымен «Ойынды алдын ала ойнау» арқылы тексеріңіз.');
+    if(!publishing)reviewed=signature;
+  }
   async function previewGame(){
+    validateGames(false);
     const active=questions.map((q,i)=>({id:String(i+1),prompt:q.prompt.value+(['span','magnet'].includes(sequence[i])?'\n◇ '+JSON.stringify(q.answer.value.trim().split(sequence[i]==='span'?/\s+/:/\s*\+\s*/).sort((a,b)=>a.localeCompare(b))):''),choices:q.choices.value.split('\n').filter(Boolean)}));
     const previewCard=panel('Ойын көрінісі');
     const overlay=el('div','','game-preview-overlay');overlay.append(previewCard);document.body.append(overlay);
     const closes='infinity';
-    const {runMission}=await import('./mission.mjs?v=kazakh-8');
+    const {runMission}=await import('./mission.mjs?v=school4');
     const answers={};
     let cleanup=()=>{};
     const close=()=>{cleanup();overlay.remove();};
@@ -1231,7 +1266,11 @@ function assignmentForm(card, group, loadMaterials, onPublished) {
       const tile=el('article','','game-preview-tile');
       tile.classList.add('mission');tile.dataset.scene=String(Object.keys(missions).indexOf(key));
       const art=el('div','','playfield');art.style.backgroundImage='url(./games/art/'+key+'.jpg)';tile.append(art);
-      tile.append(el('span',stage+'-ойын'+(i-first>1?' · '+(i-first)+' сөз':'')),el('strong',missions[key][0]),el('small',key==='sort'?'Сөздерді тиісті қорапқа сүйреп апар':q.prompt.value.split('\n◇ ')[0]));
+      tile.append(el('span',stage+'-ойын'+' · 3 кезең'),el('strong',missions[key][0]),el('small',key==='sort'?'Сөздерді тиісті қорапқа сүйреп апар':q.prompt.value.split('\n◇ ')[0]));
+      if(groupId.startsWith('v3')&&questions.length===sequence.length){
+        const size=(i-first)/3;
+        for(let j=0;j<3;j++)tile.append(button((j+1)+'-кезеңді қайта құру',()=>requestDraft(questions[first+j*size],size),true));
+      }
       preview.append(tile);
     }
     preview.append(button('Ойынды алдын ала ойнау',previewGame));
@@ -1318,11 +1357,17 @@ async function openWork(id) {
   workCleanup();
   const notices = document.querySelector('#notice-center');
   area.replaceChildren(...(notices ? [notices] : []));
+  if(work.rule.startsWith('Ойын бағыты')&&!confirm('Алғашқы әрекеттер бағаланады. Қателер дәлдікті төмендетеді. Мерзім біткенде орындалмаған бөлікке ұпай берілмейді. Бастайсыз ба?'))return route('assignments');
   const card = panel(work.topic);
   card.append(el('p', work.rule, 'rule'));
   const counter = el('p', '', 'timer');
   card.append(counter);
   const answers = work.answers;
+  const backup='answers:'+session.user.id+':'+id;
+  const isGame=work.rule.startsWith('Ойын бағыты');
+  const cached=!isGame&&JSON.parse(localStorage.getItem(backup)||'null');
+  if(cached&&(cached.revision===work.revision||confirm('Құрылғыдағы жіберілмеген жауаптарды қалпына келтіресіз бе?')))Object.assign(answers,cached.answers);
+  else if(cached)localStorage.removeItem(backup);
   let pending = Promise.resolve();
   let timer;
   let clock;
@@ -1331,7 +1376,8 @@ async function openWork(id) {
     const snapshot = structuredClone(answers);
     const operation = pending.then(async () => {
       work.revision = await rpc('save', { p_id: id, p_revision: work.revision, p_answers: snapshot, p_submit: final });
-      message.textContent = final ? 'Жұмыс тапсырылды.' : 'Жауап сақталды.';
+      if(!isGame&&JSON.stringify(JSON.parse(localStorage.getItem(backup)||'null')?.answers)===JSON.stringify(snapshot))localStorage.removeItem(backup);
+      message.textContent=final?'Жұмыс тапсырылды.':'Серверде сақталды.';
     });
     pending = operation.catch(showError);
     return operation;
@@ -1349,7 +1395,7 @@ async function openWork(id) {
   }
   updateProgress();
   if(work.rule.startsWith('Ойын бағыты · ')){
-    const {runMission}=await import('./mission.mjs?v=kazakh-8');
+    const {runMission}=await import('./mission.mjs?v=school4');
     const cleanup=runMission({card,work,id,answers,el,button,rpc,save,route,showError,counter});
     const deadline=Date.parse(work.closes);
     const end=Number.isFinite(deadline)?setInterval(()=>{if(Date.now()>=deadline){clearInterval(end);route().catch(showError);}},300):undefined;
@@ -1361,6 +1407,7 @@ async function openWork(id) {
     const record = value => {
       answers[question.id] = value;
       updateProgress();
+      localStorage.setItem(backup,JSON.stringify({revision:work.revision,answers}));message.textContent='Құрылғыда сақталды.';
       clearTimeout(timer);
       timer = setTimeout(() => { void flush().catch(showError); },160);
     };
@@ -1401,19 +1448,82 @@ async function openWork(id) {
     }).catch(showError);
   }
   clock = setInterval(updateClock, 250);
-  workCleanup = () => { clearInterval(clock); clearTimeout(timer); };
+  workCleanup = () => { clearInterval(clock); void flush().catch(showError); };
+  if(cached&&localStorage.getItem(backup))void save(false).catch(showError);
   updateClock();
 }
 
-async function route(next = view === 'profile' ? 'home' : view) {
+async function familyPage(role,revision){
+ const par=role==='guardian',card=panel(par?'Баламды қосу':'Ата-ананы қосу');
+ card.append(el('p','Екі жақ та растағанда ата-ана баласының сыныптары мен бағаларын көре алады. Тек өз отбасыңызды растаңыз.'));
+ const mail=field(card,'Тіркелген толық пошта',{type:'email'}),result=el('div'),list=el('div');
+ mail.oninput=()=>result.replaceChildren();
+ card.append(button('@gmail.com',()=>{if(!mail.value.includes('@'))mail.value+='@gmail.com'},true),button('Іздеу',async()=>{
+   if(!mail.reportValidity())return;const address=mail.value;
+   const person=await rpc('family',{op:'find',mail:address});
+   if(address!==mail.value)return;
+   result.replaceChildren(person?button(person.name+' · '+(par?'Баламды таңдау':'Ата-анамды таңдау'),()=>change('select',person.id)):el('p','Расталған аккаунт табылмады.'));
+ }),result,list);
+ async function change(op='list',peer){
+   const people=await rpc('family',{op,peer});result.replaceChildren();list.replaceChildren();
+   for(const p of people){
+    const row=el('article','','task');row.append(el('strong',p.name),el('p',p.ok?'Байланыс расталды':p.mine?'Екінші тараптың растауы күтіледі':'Сіздің растауыңыз күтіледі'));
+    if(!p.ok&&!p.mine)row.append(button('Растау',()=>change('select',p.id)));
+    row.append(button(p.ok?'Ажырату':'Бас тарту',()=>confirm('Байланысты тоқтатасыз ба?')&&change('remove',p.id),true));list.append(row);
+   }
+ }
+ await change();
+}
+let chatTarget;
+function startChat(c,id){chatTarget={c,id};return route('chat')}
+async function chatPage(revision){
+ const contacts=await rpc('chat');if(revision!==navigationRevision)return;
+ const card=panel('Жеке хаттар');
+ if(!contacts.length){card.append(el('p','Сыныпқа қосылғаннан кейін хат алмасуға болады.'));return}
+ const pick=field(card,'Сынып және алушы',{options:Object.fromEntries(contacts.map((x,i)=>[i,x.label+' · '+roles[x.role]+' · '+x.name]))});
+ const pane=el('div');card.append(pane);
+ const index=contacts.findIndex(x=>x.c===chatTarget?.c&&x.id===chatTarget.id);chatTarget=null;if(index>=0)pick.value=index;
+ async function open(){
+  clearInterval(resultsRefresh);pane.replaceChildren();
+  const person=contacts[pick.value],feed=el('div','','chat-feed'),key='dm:'+session.user.id+person.c+person.id;
+  let serial=0,blocked=false,previous='';
+  const block=button('Бұғаттау',()=>sync(blocked?'unblock':'block'),true);
+  pane.append(block,feed);
+  const {form,submit}=formIn(pane,'Жіберу',async()=>{
+   const body=input.value;await sync('send',body);
+   if(input.value===body){input.value='';sessionStorage.removeItem(key)}
+  });
+  const input=field(form,'Хабарлама',{type:'textarea',maxlength:2000});input.value=sessionStorage.getItem(key)||'';input.oninput=()=>sessionStorage.setItem(key,input.value);form.append(submit);
+  async function sync(op='read',msg){
+   const ticket=++serial,data=await rpc('chat',{grp:person.c,peer:person.id,op,msg});
+   if(!feed.isConnected||ticket!==serial)return;
+   blocked=data.blocked;block.textContent=blocked?'Бұғаттан шығару':'Бұғаттау';
+   const json=JSON.stringify(data.messages);if(previous===json)return;previous=json;feed.replaceChildren();
+   for(const m of data.messages){
+    const line=el('article','',m.mine?'mine':'');line.append(el('small',new Date(m.ts).toLocaleString('kk-KZ')),el('p',m.body));
+    if(!m.mine)line.append(m.reported?el('span','Шағым тіркелді'):button('Шағымдану',()=>confirm('Шағым тіркейсіз бе?')&&sync('report',m.id),true));feed.append(line);
+   }
+   feed.scrollTop=feed.scrollHeight;
+  }
+  await sync();
+  if(feed.isConnected&&revision===navigationRevision)resultsRefresh=setInterval(()=>{if(!document.hidden)sync().catch(e=>{feed.replaceChildren();previous='';showError(e)})},6000);
+ }
+ pick.onchange=()=>open().catch(showError);await open();
+}
+async function route(next=view==='profile'?'home':view){
+ const request=Symbol();area.loading=request;area.classList.add('loading');
+ try{await renderRoute(next)}finally{if(area.loading===request)area.classList.remove('loading')}
+}
+async function renderRoute(next){
   const revision = ++navigationRevision;
   if (typeof next !== 'string') next = 'home';
-  if (session && next !== 'assignments') sessionStorage.removeItem('komektap-class:'+session.user.id);
+
   markView(next);
   workCleanup();
   clearInterval(resultsRefresh);
   account.replaceChildren();
   area.replaceChildren();
+  sessionStorage.setItem('practice-user',session?.user.id||'guest');
   if (!session) { navigation(null); markView('home'); return signIn(); }
   title.textContent = 'Жеке кабинет';
   account.append(button('Профиль', () => settings(), true), button('Шығу', async () => {
@@ -1423,10 +1533,17 @@ async function route(next = view === 'profile' ? 'home' : view) {
   }));
   const profile = await rpc('profile');
   if (revision !== navigationRevision) return;
-  navigation(profile?.role);
+  if(sidebar.dataset.owner!==session.user.id+profile?.role||sidebar.hidden){navigation(profile?.role);sidebar.dataset.owner=session.user.id+profile?.role;}
   markView(next);
   if (!profile) return profileForm();
   if(next==='home') title.textContent=roles[profile.role]+' кабинеті';
+  if(next==='chat')return chatPage(revision);
+  if(next==='results'){
+    const rows=await rpc('report');
+    if(revision!==navigationRevision)return;
+    watchResults(await showResults(rows),rows);return;
+  }
+  if(next==='family')return familyPage(profile.role,revision);
   if (profile.role === 'teacher') {
     if (!profile.approved) {
       panel('Мұғалім мәртебесі').append(el('p', 'Тіркелу сақталды. Сынып ашу үшін жоба әкімшісінің растауы қажет.'));
@@ -1434,16 +1551,16 @@ async function route(next = view === 'profile' ? 'home' : view) {
     }
     return teacher(next, revision);
   }
-  const memberships = await rpc('membership');
-  const results = await rpc('report');
+  const [memberships,results]=await Promise.all([rpc('membership'),rpc('report')]);
+
   if (revision !== navigationRevision) return;
   if (profile.role === 'student') {
-    const card = panel('Менің сыныптарым');
+    const card = panel('Менің сыныптарым');card.hidden=!['home','classes'].includes(next);
     card.append(el('p', memberships.length ? memberships.map(row => row.class).join(', ') : 'Мұғалім тіркелген поштаңызды сынып тізіміне қосқанда сынып осы жерде көрінеді.'));
     const schedule = await rpc('calendar');
     if (revision !== navigationRevision) return;
-    const current = schedule.filter(row => row.status === 'open');
-    const priority = panel('Қазір орындауға болады');
+    const current = schedule.filter(row => row.status === 'open').sort((a,b)=>a.closes.localeCompare(b.closes));
+    const priority = panel('Қазір орындауға болады');priority.hidden=next!=='home';if(next==='home')card.before(priority);
     if (current.length) showCalendar(priority, current, true);
     else priority.append(el('p', 'Қазір ашық тапсырма жоқ. Келесі тапсырмалар күнтізбеде көрсетілген.'));
     const calendarCard = panel('Тапсырма күнтізбесі');
@@ -1473,9 +1590,9 @@ async function route(next = view === 'profile' ? 'home' : view) {
     });
   } else {
     const card = panel('Балаңыздың сыныбы');
-    if (!memberships.length) card.append(el('p', 'Байланыс табылмады. Мұғалім енгізген пошта мен балаңыздың толық аты-жөні сәйкес болуға тиіс.'));
+    if (!memberships.length) card.append(el('p', '«Баламды қосу» бөлімінде балаңыздың поштасын таңдаңыз.'));
     for (const row of memberships)
-      card.append(el('p', row.child + ' · ' + row.class + ' · ' + (row.approved ? 'Расталды' : 'Мұғалім растауы күтілуде')));
+      card.append(el('p', row.child + ' · ' + row.class + ' · ' + (row.approved ? 'Расталды' : 'Отбасылық байланыс расталмаған')));
     const familySchedule = await rpc('family_calendar');
     if (revision !== navigationRevision) return;
     const familyCard = panel('Балаңызға берілген тапсырмалар');

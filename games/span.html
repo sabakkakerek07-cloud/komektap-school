@@ -53,7 +53,7 @@ main{width:min(1010px,calc(100% - 24px));margin:auto;padding:2px 0 23px;display:
 
 const firstGrade=(()=>{
  const context=window.komektapAssignmentContext;
- const key="komektap.first-result.v1."+"bridge";
+ const key=(sessionStorage.getItem("practice-user")||"guest")+".first-result.v2."+"bridge";
  const read=()=>{try{return JSON.parse(localStorage.getItem(key));}catch{return null;}};
  let saved=(context?context.saved:read())||null;
  const mistakes=[];
@@ -202,5 +202,17 @@ function tone(correct,count){
   note.connect(volume).connect(audio.destination);note.start(t);note.stop(t+.16);
  });
 }
+if(!window.komektapAssignmentContext){
+ const k='practice:'+ (sessionStorage.getItem('practice-user')||'guest')+':span';
+ try{const a=JSON.parse(localStorage.getItem(k));if(a&&a.every(Number.isInteger)&&a[0]>=0&&a[0]<levels.length)[level,completed,errors]=a}catch{}
+ let savedStage=level;
+ setInterval(()=>{if(savedStage!==level){savedStage=level;localStorage.setItem(k,JSON.stringify([level,completed,errors]))}},120);
+}
 setup();
+</script><script>
+(()=>{const link=document.createElement('button');link.textContent=window.komektapAssignmentContext?'Сақтап шығу':'Ойыннан шығу';
+link.style.cssText='position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:99999;border:1px solid white;border-radius:12px;padding:9px 12px;background:#10233c;color:white;font:600 15px Montserrat,sans-serif;cursor:pointer';
+const place=()=>{(document.fullscreenElement||document.body).append(link);link.hidden=!!window.komektapAssignmentContext&&!document.fullscreenElement};
+link.onclick=()=>{if(window.komektapAssignmentContext)parent.postMessage({type:'exit-game'},'*');else location.href='./'};
+document.addEventListener('fullscreenchange',place);place()})();
 </script></body></html>

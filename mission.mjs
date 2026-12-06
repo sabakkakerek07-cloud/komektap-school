@@ -32,6 +32,7 @@ function gameSource(key, source, data) {
     source=replace(source,'right[i]),colors[i],true','right[links.get(i)]),colors[i],true');
     source=replace(source,'[left[i],right[i]]','[left[i],right[j]]');
     source=replace(source,'rounds[round].pairs[i].join("» ↔ «")','[rounds[round].pairs[i][0],rounds[round].options[j]].join("» ↔ «")');
+    source=source.replace('suppressClick||links.has(i))return;if(selected','suppressClick||[...links.values()].includes(i))return;if(selected').replace('!links.has(Number(b.dataset.pair))','![...links.values()].includes(Number(b.dataset.pair))').replace('checkingMove||links.has(i)','checkingMove||links.has(i)||[...links.values()].includes(j)');
   }else if(key==='span'){
     source=replace(source,'$("check").onclick=()=>{\n if(waiting||board.includes(null))return;\n const first=board.findIndex((id,index)=>id!==index);\n waiting=true;','$("check").onclick=async()=>{\n if(waiting||board.includes(null))return;\n waiting=true;let first;\n try{first=await komektapTry(levels[level].id,board.map(i=>levels[level].words[i]).join(" "))?-1:0;}catch(e){waiting=false;say(e.message,"bad");return;}');
     source=replace(source,'levels[level].words.join(" ");','board.map(i=>levels[level].words[i]).join(" ");');
@@ -56,7 +57,7 @@ function gameSource(key, source, data) {
     source=replace(source,'const [question,options]=current();','const [question,options]=current();$("options").classList.toggle("many",options.length>4);');
     source=replace(source,'</style>','.many{position:absolute;inset:9%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:center;gap:4px}.many .option[data-slot]{position:static;translate:none;min-width:0;max-width:none;min-height:24px;line-height:1.2;padding:2px;overflow-wrap:anywhere}</style>');
   }
-  return source;
+  return source.replace('../dashboard.css',new URL('./dashboard.css',import.meta.url).href);
 }
 
 const retry='Сөздерді қайта тексеріп көр.';
@@ -80,7 +81,7 @@ function dataFor(key, questions, title) {
     }
     return stages;
   }
-  if(key==='wire')return qs.map(q=>({name:title,task:'Сымды сәйкес ұшқа жалға.',pairs:[[q.prompt,'',q.id]],options:q.choices}));
+  if(key==='wire')return [{name:title,task:'Барлық сәйкес жұптарды жалға.',pairs:qs.map(q=>[q.prompt,'',q.id]),options:[...new Set(qs.flatMap(q=>q.choices))].sort(()=>Math.random()-.5)}];
   if(key==='span')return qs.map(q=>({title, id:q.id, prompt:q.prompt,words:q.parts.length?q.parts:q.choices[0].split(/\s+/),order:(q.parts.length?q.parts:q.choices[0].split(/\s+/)).map((_,i)=>i).reverse(),hints:[retry]}));
   if(key==='magnet')return [{name:title,items:qs.map(q=>{
     const parts=q.parts.length?q.parts:q.choices[0].split('+');
@@ -106,6 +107,10 @@ export function runMission({card,work,id,answers,el,button,rpc,save,route,showEr
     if(last?.key===key&&last.tag===tag)last.questions.push(q);
     else groups.push({key,tag,questions:[q]});
   });
+  const stages=groups.flatMap((g,i)=>{
+    const size=g.tag.startsWith('v3')?g.questions.length/3:g.questions.length;
+    return Array.from({length:g.tag.startsWith('v3')?3:1},(_,j)=>({...g,questions:g.questions.slice(j*size,(j+1)*size),label:(i+1)+'/'+groups.length+' ойын · '+(j+1)+'/'+(g.tag.startsWith('v3')?3:1)+' кезең'}));
+  });
   const layer=el('div','','live-game-layer'),bar=el('div','','live-game-bar');
   const frame=el('iframe','','live-game-frame');
   frame.setAttribute('allowfullscreen','');
@@ -113,7 +118,7 @@ export function runMission({card,work,id,answers,el,button,rpc,save,route,showEr
   const deadline=Date.parse(work.closes);
   bar.append(caption);
   if(Number.isFinite(deadline))bar.append(clock);
-  bar.append(button('Шығу',route,true));
+  bar.append(button('Сақтап шығу',()=>route('assignments'),true));
   layer.append(bar,frame);card.replaceChildren(layer);
   let disposed=false,token=null,active=false;
   const cleanup=()=>{disposed=true;active=false;frame.remove();clearInterval(tick);window.removeEventListener('message',complete);};
@@ -125,17 +130,17 @@ export function runMission({card,work,id,answers,el,button,rpc,save,route,showEr
   const next=async()=>{
     if(disposed)return;
     active=false;
-    current=groups.find(g=>g.questions.some(q=>!answers[q.id]));
+    current=stages.find(g=>g.questions.some(q=>!answers[q.id]));
     if(!current){
-      frame.hidden=true;caption.textContent='Ойындар аяқталды';
-      bar.append(button('Тапсыру',async()=>{await save(true);await route();}));
+      caption.textContent='Ойындар аяқталды';
+      await save(true);if(!disposed)await route('results');
       return;
     }
     const {key,questions}=current;
     const pendingQuestions=questions.filter(q=>!answers[q.id]);
-    const res=await fetch(new URL('./games/'+key+'.html?v=kazakh-8',import.meta.url));
+    const res=await fetch(new URL('./games/'+key+'.html?v=school4',import.meta.url));
     if(!res.ok)throw new Error('Ойынды жүктеу мүмкін болмады.');
-    const source=gameSource(key,await res.text(),dataFor(key,pendingQuestions,work.topic));
+    const source=gameSource(key,await res.text(),dataFor(key,key==='wire'?pendingQuestions.map(q=>({...q,choices:q.choices.filter(x=>!questions.some(a=>answers[a.id]===x))})):pendingQuestions,work.topic));
     if(disposed)return;
     token=crypto.randomUUID();
     const ids=new Set(pendingQuestions.map(q=>q.id));
@@ -158,7 +163,12 @@ export function runMission({card,work,id,answers,el,button,rpc,save,route,showEr
     };
     const prefix='<script>window.komektapAssignmentContext={ token:'+JSON.stringify(token)+' };window.komektapTry=(id,value)=>parent.komektapGameAttempt('+JSON.stringify(token)+',id,value);<'+ '/script>';
     layer.gameAttempt={token,attempt};
-    frame.title=games[key][0];caption.textContent=games[key][0]+' · '+work.topic;
+    frame.title=games[key][0];caption.textContent=current.label+' · '+games[key][0];
+    frame.onload=()=>{
+      const d=frame.contentDocument;if(!d||!current)return;
+      const update=()=>{for(const e of d.querySelectorAll('#stage,#round,#level,.eyebrow'))if(!e.children.length&&/1\s*\/\s*1\s*кезең/i.test(e.textContent))e.textContent=current.label+' · '+work.topic};
+      if(current.tag.startsWith('v3')){update();new MutationObserver(update).observe(d.body,{childList:true,subtree:true})}
+    };
     active=true;frame.srcdoc=source.replace(/<body(?:\s[^>]*)?>/i,m=>m+prefix);
   };
   window.komektapGameAttempt=(incoming,qid,value)=>{
@@ -166,14 +176,14 @@ export function runMission({card,work,id,answers,el,button,rpc,save,route,showEr
     return layer.gameAttempt.attempt(qid,value);
   };
   function complete(event){
+    if(event.source===frame.contentWindow&&event.data?.type==='exit-game'){route('assignments');return}
     if(disposed||!active||event.source!==frame.contentWindow||event.data?.type!=='komektap:first-result'||event.data.token!==token)return;
     if(current.questions.some(q=>!answers[q.id]))return;
     active=false;
-    frame.hidden=true;
-    const forward=button('Жалғастыру',async()=>{forward.remove();frame.hidden=false;await next();});
-    bar.append(forward);forward.focus();
+    setTimeout(advance,600);
   }
   window.addEventListener('message',complete);
-  next().catch(error=>{caption.textContent=error.message;showError(error);});
+  function advance(){next().catch(error=>{caption.textContent=error.message;const retry=button('Қайта жіберу',()=>{retry.remove();advance()});bar.append(retry)})}
+  advance();
   return cleanup;
 }

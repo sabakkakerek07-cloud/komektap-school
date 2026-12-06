@@ -38,3 +38,18 @@ body :is(button,input,select,textarea,h1,h2,h3,summary,label,p,strong,b,small,sp
 [aria-busy=true]{opacity:.65;cursor:progress}
 :focus-visible{outline-color:#ff6430}
 #workspace-nav nav [aria-current=page]:hover{background:#0044cc;color:white}
+
+#workspace.loading>*{visibility:hidden}
+#workspace.loading:before{content:"Жүктелуде…";display:block;padding:24px;border-radius:18px;background:linear-gradient(100deg,#fff,#dae7ff);color:#264577}
+#workspace>.portal-panel:not(:has(form,.portal-tabs,.portal-class-list,.results-panel)){max-width:1000px;border-top:0;border-left:4px solid #0055ff;padding:18px 22px}
+#workspace>.portal-panel:nth-child(even){border-left-color:#ff6430}
+#workspace .game-choice{position:relative}
+#workspace .game-choice[aria-pressed=true]{outline:3px solid #0055ff}
+#workspace .game-choice[aria-pressed=true]:after{content:'✓ ' attr(data-positions);position:absolute;top:8px;right:8px;padding:6px 12px;color:white;background:#0055ff;border-radius:20px;box-shadow:0 2px 8px #0004}
+#workspace .game-stage-actions label{display:flex;align-items:center;gap:8px;margin:0}
+#workspace .game-stage-actions select{width:80px}
+#workspace button.remove-game.secondary{background:#fff1f1;color:#ae1325;border:1px solid #dd5365}
+.chat-feed{max-height:42vh;overflow:auto;display:grid;gap:10px;margin:16px 0}
+.chat-feed article{justify-self:start;background:#eef4fd;padding:12px 16px;border-radius:16px;max-width:85%;white-space:pre-wrap;overflow-wrap:anywhere}
+.chat-feed article.mine{justify-self:end;background:#dce8ff}
+#workspace:has(.chat-feed){max-width:900px}
