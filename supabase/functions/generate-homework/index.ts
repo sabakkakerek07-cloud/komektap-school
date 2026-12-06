@@ -51,8 +51,8 @@ Deno.serve(async request => {
     if (!topic || !format || !['choice','survey','text'].includes(mode) || !Number.isInteger(count) || count<1 || count>30) {
       return reply(400, { error: 'Тақырыпты, тапсырма түрін және сұрақ санын тексеріңіз.' });
     }
-    const geminiKey = Deno.env.get('GEMINI_API_KEY');
-    if (!geminiKey) return reply(503, { error: 'ЖИ серверінің кілті орнатылмаған.' });
+    const openaiKey = Deno.env.get('OPENAI_API_KEY');
+    if (!openaiKey) return reply(503, { error: 'OpenAI API кілті орнатылмаған. Әкімшіге хабарласыңыз.' });
     const limit = await fetch(url + '/rest/v1/rpc/komektap_generation_quota', { method: 'POST', headers: required, body: '{}' });
     if (!limit.ok) return reply(503, { error: 'Генерация лимитін тексеру мүмкін болмады.' });
     if (!(await limit.json())) return reply(429, { error: 'Бүгінгі генерация шегі аяқталды.' });
@@ -76,64 +76,43 @@ Deno.serve(async request => {
     const sortRule = 'Сұрыптау ойыны: prompt тек бір қазақша сөз (сөйлем, сұрақ, нұсқау немесе тыныс белгісі болмасын). Кемінде екі түрлі жауап санаты қолданылсын. Барлық карточканың choices тізімі бірдей ретпен берілген 2–4 грамматикалық санат болсын. Санат — 1–3 сөз, 28 таңбадан аспасын. Мысалы, Етістік тақырыбында бірмәнді санаттар ретінде «Болымды етістік» және «Болымсыз етістік» таңдауға болады: «барды», «бармады». Жауап дәл санаттың атауы болсын, басқа жауап мысалдарын қорап атауы ретінде жазба.';
     const improvedInstruction = [instruction, qualityInstruction, languageRule, isSort ? sortRule : ''].join('\n\n');
     const str = {type:'string'};
-    const draftSchema = {type:'object',properties:{rule:str,period:str,objective:str,evidence:str,
+    const draftSchema = {type:'object',additionalProperties:false,properties:{rule:str,period:str,objective:str,evidence:str,
       questions:{type:'array',minItems:count,maxItems:count,items:{type:'object',
+        additionalProperties:false,
         properties:{prompt:str,choices:{type:'array',items:str},answer:str,explanation:str},
         required:['prompt','choices','answer','explanation']}}},required:['rule','period','objective','evidence','questions']};
     const task = JSON.stringify({ grade: group.grade, topic, count, format, mode, materials: docs, sources,
       replace: clip(input.replace, 1000) });
     const maxTokens = Math.min(18000, 2500 + count * 500);
     const providerDeadline = Date.now() + 85000;
-    const transient = new Set([408, 500, 502, 503, 504]);
-    const requestModel = (model: string, native: boolean) => {
+    const requestModel = () => {
       const remaining = providerDeadline - Date.now();
       if (remaining <= 0) throw new Error('provider_deadline');
-      const base = 'https://generativelanguage.googleapis.com/v1beta/';
-      return fetch(native ? base + 'models/' + model + ':generateContent' : base + 'openai/chat/completions', {
+      return fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST', signal: AbortSignal.timeout(Math.min(40000, remaining)),
-        headers: native
-          ? { 'x-goog-api-key': geminiKey, 'Content-Type': 'application/json' }
-          : { Authorization: 'Bearer ' + geminiKey, 'Content-Type': 'application/json' },
-        body: JSON.stringify(native
-          ? {
-            systemInstruction: { parts: [{ text: improvedInstruction }] },
-            contents: [{ role: 'user', parts: [{ text: task }] }],
-            generationConfig: { temperature: 0.65, maxOutputTokens: maxTokens,
-              responseMimeType: 'application/json', responseJsonSchema: draftSchema },
-          }
-          : {
-            model, temperature: 0.65, max_tokens: maxTokens, reasoning_effort: 'low',
-            response_format: { type: 'json_schema', json_schema: { name: 'homework', schema: draftSchema } },
-            messages: [{ role: 'system', content: improvedInstruction }, { role: 'user', content: task }],
-          }),
+        headers: { Authorization: 'Bearer ' + openaiKey, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: 'gpt-6.1-terra', max_completion_tokens: maxTokens, reasoning_effort: 'low',
+          response_format: { type: 'json_schema', json_schema: { name: 'homework', strict: true, schema: draftSchema } },
+          messages: [{ role: 'system', content: improvedInstruction }, { role: 'user', content: task }],
+        }),
       });
     };
-    const providers = [
-      { name: 'gemini_3_8_flash', model: 'gemini-3.8-flash' },
-      { name: 'gemini_3_5_flash_lite', model: 'gemini-3.5-flash-lite' },
-    ];
     let value: any;
     let questions: Array<{ prompt: string; choices: string[]; answer: string; explanation: string }> = [];
     let lastFailure = 'no_provider';
-    const failures: string[] = [];
-    for (const candidate of providers) {
-      let native = false;
-      for (let attempt = 0; attempt < 2; attempt++) {
+    for (let attempt = 0; attempt < 2; attempt++) {
         try {
-          const response = await requestModel(candidate.model, native);
+          const response = await requestModel();
           if (!response.ok) {
             const body = await response.text();
-            lastFailure = candidate.name + '_http_' + response.status;
+            lastFailure = 'openai_http_' + response.status;
             let code = '';
-            try { code = String(JSON.parse(body).error?.status ?? '').slice(0, 60); } catch { /* No structured status. */ }
+            try { code = String(JSON.parse(body).error?.code ?? '').slice(0, 60); } catch { /* No structured status. */ }
+            if (code) lastFailure += '_' + code.replace(/[^a-z_]/gi, '');
             // Keep the reason observable without logging credentials or prompt contents.
             const detail = (() => { try { return String(JSON.parse(body).error?.message ?? '').slice(0, 240); } catch { return ''; } })();
-            console.error('generate-homework provider', lastFailure, native ? 'native' : 'compat', code, detail);
-            if (transient.has(response.status) && attempt === 0 && providerDeadline - Date.now() > 2000) {
-              native = true;
-              await new Promise(resolve => setTimeout(resolve, 1000 + Math.random() * 300));
-              continue;
-            }
+            console.error('generate-homework provider', lastFailure, detail);
             if (response.status === 429 && attempt === 0) {
               const seconds = Number(response.headers.get('retry-after'));
               if (Number.isFinite(seconds) && seconds > 0 && seconds <= 5) {
@@ -144,10 +123,8 @@ Deno.serve(async request => {
             break;
           }
           const completion = await response.json();
-          const rawContent = native
-            ? completion.candidates?.[0]?.content?.parts?.filter((p: any) => !p.thought && typeof p.text === 'string')
-              .map((p: any) => p.text).join('')
-            : completion.choices?.[0]?.message?.content;
+          if (completion.choices?.[0]?.finish_reason === 'length') throw new Error('output_too_long');
+          const rawContent = completion.choices?.[0]?.message?.content;
           const content = typeof rawContent === 'string' ? rawContent.trim().replace(/^```(?:json)?\s*|\s*```$/g, '') : '';
           value = JSON.parse(content);
           if (!Array.isArray(value.questions) || value.questions.length !== count || !clip(value.rule,10000))
@@ -177,22 +154,25 @@ Deno.serve(async request => {
           lastFailure = '';
           break;
         } catch (error) {
-          lastFailure = candidate.name + '_' + (error instanceof Error ? error.message : 'unknown');
+          lastFailure = 'openai_' + (error instanceof Error ? error.message : 'unknown');
           console.error('generate-homework draft', lastFailure);
         }
-      }
       if (!lastFailure) break;
-      failures.push(lastFailure);
     }
     if (lastFailure) {
-      const allGeminiLimited = failures.some(f => f.startsWith('gemini_')) && failures.filter(f => f.startsWith('gemini_')).every(f => f.endsWith('_http_429'));
-      const unavailable = failures.some(failure => /_http_(408|50[0234])$|provider_deadline/.test(failure));
-      if (unavailable) return reply(503, { error: 'Gemini қазір уақытша жауап бермей тұр. Біраздан кейін тапсырманы қайта жасап көріңіз.' });
-      if (isSort && failures.some(f => f.endsWith('_invalid_sort_layout'))) return reply(422, { error: 'ЖИ сөздер мен қораптарды сұрыптау ойынына сай құра алмады. Қайта жасап көріңіз.' });
-      const explanation = allGeminiLimited
-        ? 'Gemini сұрау лимитіне жетті. AI Studio → Rate limits бөлімінен осы жобаның шегін тексеріңіз. Қажет болса, сол жобада Billing қосыңыз немесе лимит жаңарғанша күтіңіз.'
-        : 'ЖИ тапсырманы құра алмады. Қате: ' + failures.join(' → ') + '.';
-      return reply(502, { error: explanation });
+      if (lastFailure.includes('insufficient_quota') || lastFailure.startsWith('openai_http_402'))
+        return reply(402, { error: 'OpenAI API балансы немесе төлем лимиті жетпейді. API Billing бөлімін тексеріңіз.' });
+      if (lastFailure.startsWith('openai_http_401') || lastFailure.startsWith('openai_http_403'))
+        return reply(503, { error: 'OpenAI API кілтіне рұқсат жоқ. Әкімші кілт пен жоба баптауын тексеруі керек.' });
+      if (lastFailure.startsWith('openai_http_404'))
+        return reply(503, { error: 'GPT-6.1 Terra бұл API жобасында қолжетімсіз. Әкімші модельге рұқсатты тексеруі керек.' });
+      if (lastFailure.startsWith('openai_http_429'))
+        return reply(429, { error: 'OpenAI сұрау лимитіне жетті. Бірнеше минуттан кейін қайта байқап көріңіз.' });
+      if (/_http_(408|50[0234])|provider_deadline|TimeoutError/.test(lastFailure))
+        return reply(503, { error: 'OpenAI қазір жауап бермеді. Біраздан кейін қайта жасап көріңіз.' });
+      if (isSort && lastFailure.endsWith('_invalid_sort_layout'))
+        return reply(422, { error: 'ЖИ сөздер мен қораптарды сұрыптау ойынына сай құра алмады. Қайта жасап көріңіз.' });
+      return reply(502, { error: 'ЖИ тапсырманы құра алмады. Себеп: ' + lastFailure + '. Әкімшіге хабарласыңыз.' });
     }
     const normalize = (value: string) => value.toLowerCase().replace(/\s+/g,' ').trim();
     const quote = clip(value.evidence,850);
