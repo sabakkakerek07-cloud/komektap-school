@@ -127,6 +127,7 @@ export function runMission({card,work,id,answers,el,button,rpc,save,route,showEr
     clock.textContent=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
   },250):undefined;
   let current;
+  const templates=new Map();
   const next=async()=>{
     if(disposed)return;
     active=false;
@@ -140,9 +141,10 @@ export function runMission({card,work,id,answers,el,button,rpc,save,route,showEr
     }
     const {key,questions}=current;
     const pendingQuestions=questions.filter(q=>!answers[q.id]);
-    const res=await fetch(new URL('./games/'+key+'.html?v=school4',import.meta.url));
-    if(!res.ok)throw new Error('Ойынды жүктеу мүмкін болмады.');
-    const source=gameSource(key,await res.text(),dataFor(key,key==='wire'?pendingQuestions.map(q=>({...q,choices:q.choices.filter(x=>!questions.some(a=>answers[a.id]===x))})):pendingQuestions,work.topic));
+    if(!templates.has(key))templates.set(key,fetch(new URL('./games/'+key+'.html?v=school4',import.meta.url)).then(response=>{if(!response.ok)throw Error('Ойынды жүктеу мүмкін болмады.');return response.text()}));
+    let template;
+    try{template=await templates.get(key)}catch(error){templates.delete(key);throw error}
+    const source=gameSource(key,template,dataFor(key,key==='wire'?pendingQuestions.map(q=>({...q,choices:q.choices.filter(x=>!questions.some(a=>answers[a.id]===x))})):pendingQuestions,work.topic));
     if(disposed)return;
     token=crypto.randomUUID();
     const ids=new Set(pendingQuestions.map(q=>q.id));
@@ -167,7 +169,7 @@ export function runMission({card,work,id,answers,el,button,rpc,save,route,showEr
     layer.gameAttempt={token,attempt};
     frame.title=games[key][0];caption.textContent=current.label+' · '+games[key][0];
     frame.onload=()=>{
-      const d=frame.contentDocument;if(!d||!current)return;const full=d.getElementById("full");if(full)full.onclick=()=> (document.fullscreenElement?document.exitFullscreen():layer.requestFullscreen()).catch(showError);
+      const d=frame.contentDocument;if(!d||!current)return;const full=d.getElementById("full")||d.getElementById("fullscreen");if(full)full.onclick=()=> (document.fullscreenElement?document.exitFullscreen():layer.requestFullscreen()).catch(showError);
       const update=()=>{for(const e of d.querySelectorAll('#stage,#round,#level,.eyebrow'))if(!e.children.length&&/1\s*\/\s*1\s*(?:кезең|бөлме)/i.test(e.textContent))e.textContent=current.label+' · '+work.topic};
       if(current.tag.startsWith('v3')){update();new MutationObserver(update).observe(d.body,{childList:true,subtree:true})}
     };
@@ -178,14 +180,14 @@ export function runMission({card,work,id,answers,el,button,rpc,save,route,showEr
     return layer.gameAttempt.attempt(qid,value);
   };
   function complete(event){
-    if(event.source===frame.contentWindow&&event.data?.type==='exit-game'){route('assignments');return}
+    if(!disposed&&event.source===frame.contentWindow&&event.data?.type==='exit-game'){void route('assignments').catch(showError);return}
     if(disposed||!active||event.source!==frame.contentWindow||event.data?.type!=='komektap:first-result'||event.data.token!==token)return;
     if(current.questions.some(q=>!answers[q.id]))return;
     active=false;
     setTimeout(advance,600);
   }
   window.addEventListener('message',complete);
-  function advance(){next().catch(error=>{caption.textContent=error.message;const retry=button('Қайта жіберу',()=>{retry.remove();advance()});bar.append(retry)})}
+  function advance(){next().catch(error=>{if(disposed)return;caption.textContent=error.message;const retry=button('Қайта жіберу',()=>{retry.remove();advance()});bar.append(retry)})}
   advance();
   return cleanup;
 }

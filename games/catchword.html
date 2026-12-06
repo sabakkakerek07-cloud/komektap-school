@@ -84,7 +84,7 @@ function move(next){
  [...$("lanes").children].forEach((b,i)=>b.setAttribute("aria-pressed",String(i===lane)));
 }
 for(let i=0;i<3;i++){
- const b=document.createElement("button");b.className="lane";b.type="button";b.setAttribute("aria-pressed","false");
+ const b=document.createElement("button");b.className="lane";b.type="button";b.setAttribute("aria-pressed","false");b.setAttribute("aria-label",(i+1)+"-жолақ");
  b.onclick=()=>move(i);$("lanes").append(b);
 }
 $("prev").onclick=()=>move(lane<0?0:lane-1);

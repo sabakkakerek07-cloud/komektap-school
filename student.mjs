@@ -152,7 +152,7 @@ function schoolSelection(parent,school,role,initial=''){
  const teacher=field(wrap,'Мұғаліміңіз',{options:{'':'Алдымен мектепті енгізіңіз'}});
  const note=el('p','Мұғалімді таңдау сыныпқа автоматты түрде қоспайды. Мұғалім тіркелген поштаңызды қосады.','field-hint');wrap.append(note);
  let generation=0;
- async function refresh(){const token=++generation;teacher.replaceChildren(new Option('Ізделуде…',''));try{const rows=await rpc('teacher_directory',{p_school:school.value});if(token!==generation)return;teacher.replaceChildren(new Option('Мұғалімді таңдаңыз',''));for(const row of rows)teacher.add(new Option(row.name,row.name));if(!rows.length)teacher.add(new Option('Мұғалім әлі тіркелмеген','pending'));const previous=initial.split(' · ').slice(1).join(' · ');if(rows.some(r=>r.name===previous))teacher.value=previous;}catch(e){showError(e);teacher.replaceChildren(new Option('Тізімді қайта жүктеңіз',''));}}
+ async function refresh(){const token=++generation;teacher.replaceChildren(new Option('Ізделуде…',''));try{const rows=await rpc('teacher_directory',{p_school:school.value});if(token!==generation||!teacher.isConnected)return;teacher.replaceChildren(new Option('Мұғалімді таңдаңыз',''));for(const row of rows)teacher.add(new Option(row.name,row.name));if(!rows.length)teacher.add(new Option('Мұғалім әлі тіркелмеген','pending'));const previous=initial.split(' · ').slice(1).join(' · ');if(rows.some(r=>r.name===previous))teacher.value=previous;}catch(e){if(token!==generation||!teacher.isConnected)return;showError(e);teacher.replaceChildren(new Option('Тізімді қайта жүктеңіз',''));}}
  school.addEventListener('change',refresh);
  const free=field(parent,'Қосымша мәлімет');
  function update(){const student=role()==='student';wrap.hidden=!student;grade.required=teacher.required=student;free.parentElement.hidden=role()!== "teacher";free.required=role()==="teacher";free.parentElement.firstChild.textContent=role()==='guardian'?'Балаңыздың толық аты-жөні':'Сабақ беретін сыныптар';}
@@ -196,7 +196,7 @@ function field(parent, caption, { type = 'text', options, required = true, maxle
   if (!options) control.maxLength = maxlength;
   if (autocomplete) control.autocomplete = autocomplete;
   if (type === 'number') { control.step = '1'; control.inputMode = 'numeric'; }
-  if (type === 'tel') { control.pattern = '[+0-9() -]{7,25}'; control.title = 'Телефон нөмірін цифрмен енгізіңіз.'; }
+  if (type === 'tel') { control.pattern = '[+0-9\\(\\) \\-]{7,25}'; control.title = 'Телефон нөмірін цифрмен енгізіңіз.'; }
   control.required = required;
   label.append(control);
   parent.append(label);
@@ -465,7 +465,7 @@ async function settings(recovery = false) {
     await client.auth.signOut({scope:'local'});
     for (const store of [localStorage,sessionStorage]) {
       for (const key of Object.keys(store)) {
-        if (key.startsWith('komektap-') && key.includes(uid)) store.removeItem(key);
+        if (['komektap-','answers:','dm:'].some(prefix=>key.startsWith(prefix)) && key.includes(uid)) store.removeItem(key);
       }
     }
     session = null;routeProfile=null;
@@ -576,6 +576,8 @@ async function editSchedule(row, refresh){
 async function showResults(preloaded, existingCard) {
   const rows = preloaded ?? await rpc('report');
   const card = existingCard || panel('Нәтижелер мен қатемен жұмыс');
+  const filtersBefore = [...card.querySelectorAll('select')].map(select => select.value);
+  const openBefore = new Set([...card.querySelectorAll('details[open]')].map(item => item.dataset.result));
   if (existingCard) card.replaceChildren(el('h2', 'Нәтижелер мен қатемен жұмыс'));
   card.classList.add('results-panel');
   if (!rows.length) {card.append(el('p','Әзірше нәтиже жоқ. Бағаланған тапсырмалар осы жерде көрінеді.'));return card;}
@@ -590,8 +592,16 @@ async function showResults(preloaded, existingCard) {
     for(const [id,title] of entries)pick[i].add(new Option(title,id));
    }
   }
-  populate(0);pick.forEach((p,i)=>p.onchange=()=>{populate(i+1);filter.onchange()});
+  populate(0);
+  for (const [index, select] of pick.entries()) {
+    if ([...select.options].some(option => option.value === filtersBefore[index])) {
+      select.value = filtersBefore[index];
+      populate(index + 1);
+    }
+  }
+  pick.forEach((p,i)=>p.onchange=()=>{populate(i+1);filter.onchange()});
   const filter = field(card, 'Нәтижелерді көрсету', {options:{all:'Барлық жұмыс',pending:'Растау күтілуде',confirmed:'Расталған'}});
+  if ([...filter.options].some(option => option.value === filtersBefore[3])) filter.value=filtersBefore[3];
   filter.onchange = () => {
     let count = 0;
     for (const entry of card.querySelectorAll('.portal-result')) {
@@ -607,6 +617,8 @@ async function showResults(preloaded, existingCard) {
     const item = el('details', '', 'portal-result');
     item.dataset.state = row.confirmed ? 'confirmed' : 'pending';
     item.record=row;
+    item.dataset.result=JSON.stringify([row.homework_id,row.student]);
+    item.open=openBefore.has(item.dataset.result);
     const head = el('summary');
     head.append(el('strong',row.topic),el('span',[row.class_name,stamp(row),row.student_name,row.attempted === false ? 'Орындалмады' : ''].filter(Boolean).join(' · ')),el('b',row.score + ' / 10'));
     item.append(head,el('p',row.confirmed ? 'Мұғалім растады' : 'Растау күтілуде'));
@@ -629,16 +641,21 @@ async function showResults(preloaded, existingCard) {
     }));
     card.append(item);
   }
+  filter.onchange();
   return card;
 }
 
 function watchResults(card, initialRows, refreshCalendar) {
   let last = JSON.stringify(initialRows);
+  let refreshing = false;
+  const revision = navigationRevision;
   clearInterval(resultsRefresh);
   resultsRefresh = setInterval(async () => {
-    if (document.hidden) return;
+    if (document.hidden || refreshing || !card.isConnected) return;
+    refreshing = true;
     try {
       const rows = await rpc('report');
+      if (!card.isConnected || revision !== navigationRevision) return;
       const next = JSON.stringify(rows);
       if (next !== last) {
         last = next;
@@ -646,7 +663,8 @@ function watchResults(card, initialRows, refreshCalendar) {
         noticeCenter(noticeSchedule, rows, noticeRole);
       }
       if (refreshCalendar) await refreshCalendar();
-    } catch (error) { showError(error); }
+    } catch (error) { if (revision === navigationRevision) showError(error); }
+    finally { refreshing = false; }
   }, 10000);
 }
 
@@ -656,7 +674,7 @@ function noticeCenter(schedule, results, role) {
   const now = Date.now();
   const notices = [];
   for (const row of schedule) {
-    const key = row.id || [row.topic,row.opens,row.closes].join(':');
+    const key = row.id || JSON.stringify([row.student,row.topic,row.opens,row.closes]);
     notices.push({ key: key + ':assigned', when: Date.parse(row.opens) - 86400000,
       label: 'Тапсырма жарияланды', text: row.topic + ' · ' + dates(row) });
     if (Date.parse(row.opens) <= now) notices.push({ key: key + ':open', when: Date.parse(row.opens),
@@ -691,7 +709,10 @@ function noticeCenter(schedule, results, role) {
   const link=mainLinks.querySelector('[data-view="notifications"]');
   if(link)link.replaceChildren(icon('bell'),'Хабарламалар'+(unread && view!=='notifications'?' · '+unread:''));
   if(view==='notifications'){
-    localStorage.setItem(storageKey,JSON.stringify(notices.slice(0,100).map(item=>item.key)));
+    try {
+      for (const notice of notices.slice(0,30)) seen.add(notice.key);
+      localStorage.setItem(storageKey,JSON.stringify([...seen].slice(-500)));
+    } catch { /* The notice list remains readable without local storage. */ }
     area.prepend(card);
   }
 }
@@ -928,7 +949,13 @@ async function classroom(group,next='assignments',groups=null) {
   const assignmentRows = el('div');
   assignmentCard.append(filters, assignmentRows);
   let currentAssignments = assignments;
-  let lastAssignments = JSON.stringify(assignments);
+  const assignmentStatus = (row, now) => Date.parse(row.opens)>now ? 'scheduled' : Date.parse(row.closes)<=now ? 'closed' : 'open';
+  const calendarSignature = rows => {
+    const now=Date.now();
+    return JSON.stringify(rows.map(row=>[row,assignmentStatus(row,now)]));
+  };
+  let lastAssignments = calendarSignature(assignments);
+  let assignmentRequest = 0;
   const archiveAssignment = async row => {
     if (!confirm('«' + row.topic + '» тапсырмасын мұрағатқа жібересіз бе? Жауаптар мен бағалар сақталады.')) return;
     await rpc('archive',{p_kind:'homework',p_id:row.id,p_restore:false});
@@ -943,13 +970,15 @@ async function classroom(group,next='assignments',groups=null) {
     const now = Date.now();
     assignmentRows.replaceChildren();
     showCalendar(assignmentRows,currentAssignments.filter(row => {
-      const state = Date.parse(row.opens)>now ? 'scheduled' : Date.parse(row.closes)<=now ? 'closed' : 'open';
+      const state = assignmentStatus(row,now);
       return (!status.value || status.value === state) && row.topic.toLocaleLowerCase('kk').includes(search.value.trim().toLocaleLowerCase('kk'));
     }),false,archiveAssignment,refreshAssignments);
   }
   async function refreshAssignments() {
+    const request = ++assignmentRequest;
     const current = await rpc('teacher_homework',{p_class:group.id});
-    const next = JSON.stringify(current);
+    if(request!==assignmentRequest || revision!==navigationRevision)return;
+    const next = calendarSignature(current);
     if (next === lastAssignments) return;
     currentAssignments=current;
     lastAssignments=next;
@@ -959,20 +988,22 @@ async function classroom(group,next='assignments',groups=null) {
   status.addEventListener('change',renderAssignments);
   renderAssignments();
   resultsRefresh=setInterval(()=>{
-    if (!document.hidden) refreshAssignments().catch(showError);
+    if (!document.hidden) refreshAssignments().catch(error=>{if(revision===navigationRevision)showError(error)});
   },10000);
   const composer = panel('Тапсырма жасау', card);
   assignmentForm(composer, group, loadMaterials, async()=>{
+    if(revision!==navigationRevision)return;
     await refreshAssignments();
-    tabBar.querySelector("button").click();
+    if(revision===navigationRevision)tabBar.querySelector("button").click();
   });
   const tabBar = tabs([
     ['Тапсырмалар', assignmentCard], ['Жаңа тапсырма', composer],
     ['Оқушылар', rosterCard], ['Ата-аналар', parents], ['Оқу материалдары', resources],
   ],next==='learners'?'Оқушылар':next==='parents'?'Ата-аналар':'Тапсырмалар');
   card.prepend(tabBar);
-  const results = await rpc('report');
-  if (revision === navigationRevision) noticeCenter(assignments, results, 'teacher');
+  void rpc('report').then(results=>{
+    if(revision===navigationRevision)noticeCenter(assignments,results,'teacher');
+  }).catch(error=>{if(revision===navigationRevision)showError(error)});
 }
 
 
@@ -1215,13 +1246,17 @@ function assignmentForm(card, group, loadMaterials, onPublished) {
     for(let i=0;i<questions.length;i++){
       const key=sequence[i],q=questions[i],p=q.prompt.value.trim(),a=q.answer.value.trim(),opts=q.choices.value.split('\n').map(x=>x.trim()).filter(Boolean);
       if(!sortGroups[i].startsWith('v3'))throw Error('Ескі жобадағы ойындарды қайта таңдаңыз.');
-      if(!p||p.length>170||!a||!opts.includes(a)||new Set(opts).size!==opts.length||seen.has(key+p+a)||
+      if(!p||p.length>170||!a||!opts.includes(a)||new Set(opts).size!==opts.length||seen.has(JSON.stringify([key,p,a]))||
           key==='catchword'&&(opts.length>4||opts.some(x=>x.length>18||/\s/.test(x)))||
           key==='room'&&opts.some(x=>x.length>32)||
           key==='span'&&!/^(\S+\s+){2,6}\S+$/.test(a)||
           key==='magnet'&&!a.includes('+')||
           key==='sort'&&!validSortCard(p,opts,a))throw Error((i+1)+'-тапсырманы тексеріңіз немесе қайта құрастырыңыз.');
-      seen.add(key+p+a);
+      seen.add(JSON.stringify([key,p,a]));
+      if(key==='sort'&&i%3!==2){
+        const next=questions[i+1]?.choices.value.split('\n').map(x=>x.trim()).filter(Boolean);
+        if(JSON.stringify([...opts].sort())!==JSON.stringify(next?.sort()))throw Error((i+1)+'-тапсырма: бір кезеңдегі сөздердің санаттары бірдей болуы керек.');
+      }
       if(key==='wire'&&i%3===0){
         const pairs=questions.slice(i,i+3),values=pairs.map(q=>q.answer.value.trim());
         if(new Set(values).size!==3||new Set(pairs.map(q=>q.prompt.value.trim())).size!==3||pairs.some(q=>q.prompt.value.length>28||q.answer.value.length>28))throw Error((i+1)+'-жұптан бастап үш қысқа, әртүрлі сәйкестік керек.');
@@ -1235,7 +1270,7 @@ function assignmentForm(card, group, loadMaterials, onPublished) {
     const previewCard=panel('Ойын көрінісі');
     const overlay=el('div','','game-preview-overlay');overlay.append(previewCard);document.body.append(overlay);
     const closes='infinity';
-    const {runMission}=await import('./mission.mjs?v=school6');
+    const {runMission}=await import('./mission.mjs?v=school8');
     const answers={};
     let cleanup=()=>{};
     const close=()=>{cleanup();overlay.remove();};
@@ -1356,9 +1391,21 @@ async function openWork(id) {
   const answers = work.answers;
   const backup='answers:'+session.user.id+':'+id;
   const isGame=work.rule.startsWith('Ойын бағыты');
-  const cached=!isGame&&JSON.parse(localStorage.getItem(backup)||'null');
-  if(cached&&(cached.revision===work.revision||confirm('Құрылғыдағы жіберілмеген жауаптарды қалпына келтіресіз бе?')))Object.assign(answers,cached.answers);
-  else if(cached)localStorage.removeItem(backup);
+  const readBackup = () => {
+    try {
+      const value=JSON.parse(localStorage.getItem(backup)||'null');
+      return value?.answers && typeof value.answers==='object' && !Array.isArray(value.answers) ? value : null;
+    } catch { return null; }
+  };
+  const clearBackup = () => { try { localStorage.removeItem(backup); } catch {} };
+  const cached=!isGame&&readBackup();
+  if(cached&&(cached.revision===work.revision||confirm('Құрылғыдағы жіберілмеген жауаптарды қалпына келтіресіз бе?'))){
+    for(const {id,choices} of work.questions){
+      const value=cached.answers[id];
+      if(typeof value==='string'&&(!choices?.length||choices.includes(value)))answers[id]=value;
+    }
+  }
+  else if(cached)clearBackup();
   let pending = Promise.resolve();
   let timer;
   let clock;
@@ -1367,7 +1414,7 @@ async function openWork(id) {
     const snapshot = structuredClone(answers);
     const operation = pending.then(async () => {
       work.revision = await rpc('save', { p_id: id, p_revision: work.revision, p_answers: snapshot, p_submit: final });
-      if(!isGame&&JSON.stringify(JSON.parse(localStorage.getItem(backup)||'null')?.answers)===JSON.stringify(snapshot))localStorage.removeItem(backup);
+      if(!isGame&&JSON.stringify(readBackup()?.answers)===JSON.stringify(snapshot))clearBackup();
       message.textContent=final?'Жұмыс тапсырылды.':'Серверде сақталды.';
     });
     pending = operation.catch(showError);
@@ -1386,7 +1433,8 @@ async function openWork(id) {
   }
   updateProgress();
   if(work.rule.startsWith('Ойын бағыты · ')){
-    const {runMission}=await import('./mission.mjs?v=school6');
+    const {runMission}=await import('./mission.mjs?v=school8');
+    if(revision!==navigationRevision)return;
     const cleanup=runMission({card,work,id,answers,el,button,rpc,save,route,showError,counter});
     const deadline=Date.parse(work.closes);
     const end=Number.isFinite(deadline)?setInterval(()=>{if(Date.now()>=deadline){clearInterval(end);route().catch(showError);}},300):undefined;
@@ -1396,9 +1444,13 @@ async function openWork(id) {
     const box = el('fieldset','','quiz-question');
     box.append(el('legend',(index+1)+'-сұрақ'),el('h3',question.prompt));
     const record = value => {
+      if (finished) return;
       answers[question.id] = value;
       updateProgress();
-      localStorage.setItem(backup,JSON.stringify({revision:work.revision,answers}));message.textContent='Құрылғыда сақталды.';
+      try {
+        localStorage.setItem(backup,JSON.stringify({revision:work.revision,answers}));
+        message.textContent='Құрылғыда сақталды.';
+      } catch { message.textContent='Жауап серверге жіберіліп жатыр.'; }
       clearTimeout(timer);
       timer = setTimeout(() => { void flush().catch(showError); },160);
     };
@@ -1417,15 +1469,24 @@ async function openWork(id) {
     card.append(box);
   }
   const submit = button('Тапсыру', async () => {
+    finished = true;
+    const inputs=[...card.querySelectorAll('input,textarea')];
+    inputs.forEach(input=>{input.disabled=true});
     clearTimeout(timer);
     timer = undefined;
-    await save(true);
-    finished = true;
-    await route();
+    try { await save(true); }
+    catch (error) {
+      finished=false;
+      inputs.forEach(input=>{input.disabled=false});
+      throw error;
+    }
+    if(revision===navigationRevision)await route('assignments');
   });
   card.append(submit, button('Күнтізбеге оралу', async () => { if (!finished) await flush(); await route(); }, true));
   function updateClock() {
-    const second = Math.max(0, Math.ceil((Date.parse(work.closes) - Date.now()) / 1000));
+    const deadline=Date.parse(work.closes);
+    if(!Number.isFinite(deadline))return;
+    const second = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
     if (second) {
       counter.textContent = Math.floor(second / 60) + ':' + String(second % 60).padStart(2,'0');
       return;
@@ -1434,13 +1495,15 @@ async function openWork(id) {
     clearInterval(clock);
     clearTimeout(timer);
     timer = undefined;
-    void pending.then(() => route()).then(() => {
-      message.textContent = 'Тапсырма уақыты аяқталды. Нәтиже мен қатемен жұмыс төменде көрсетілді.';
+    void pending.then(async () => {
+      if(revision!==navigationRevision)return;
+      await route('results');
+      if(view==='results')message.textContent='Тапсырма уақыты аяқталды.';
     }).catch(showError);
   }
-  clock = setInterval(updateClock, 250);
+  if (Number.isFinite(Date.parse(work.closes))) clock = setInterval(updateClock, 250);
   workCleanup = () => { clearInterval(clock); void flush().catch(showError); };
-  if(cached&&localStorage.getItem(backup))void save(false).catch(showError);
+  if(cached&&readBackup())void save(false).catch(showError);
   updateClock();
 }
 
@@ -1475,7 +1538,7 @@ async function chatPage(revision){
  async function open(){
   clearInterval(resultsRefresh);pane.replaceChildren();
   const person=contacts[pick.value],feed=el('div','','chat-feed'),key='dm:'+session.user.id+person.c+person.id;
-  let serial=0,blocked=false,previous='';
+  let serial=0,blocked=false,previous='',updating=false,polling=false;
   const block=button('Бұғаттау',()=>sync(blocked?'unblock':'block'),true);
   pane.append(block,feed);
   const {form,submit}=formIn(pane,'Жіберу',async()=>{
@@ -1484,18 +1547,29 @@ async function chatPage(revision){
   });
   const input=field(form,'Хабарлама',{type:'textarea',maxlength:2000});input.value=sessionStorage.getItem(key)||'';input.oninput=()=>sessionStorage.setItem(key,input.value);form.append(submit);
   async function sync(op='read',msg){
-   const ticket=++serial,data=await rpc('chat',{grp:person.c,peer:person.id,op,msg});
-   if(!feed.isConnected||ticket!==serial)return;
+   if(op==='read'&&(updating||polling))return;
+   if(op!=='read'&&updating)throw Error('Алдыңғы әрекет аяқталып жатыр.');
+   if(op==='read')polling=true;else updating=true;
+   const ticket=++serial;
+   let data;
+   try{data=await rpc('chat',{grp:person.c,peer:person.id,op,msg})}
+   finally{if(op==='read')polling=false;else updating=false}
+   if(!feed.isConnected||ticket!==serial||revision!==navigationRevision)return;
    blocked=data.blocked;block.textContent=blocked?'Бұғаттан шығару':'Бұғаттау';
-   const json=JSON.stringify(data.messages);if(previous===json)return;previous=json;feed.replaceChildren();
+   const json=JSON.stringify(data.messages);if(previous===json)return;
+   const wasAtBottom=previous===''||feed.scrollHeight-feed.scrollTop-feed.clientHeight<32;
+   const previousScroll=feed.scrollTop;
+   previous=json;feed.replaceChildren();
    for(const m of data.messages){
     const line=el('article','',m.mine?'mine':'');line.append(el('small',new Date(m.ts).toLocaleString('kk-KZ')),el('p',m.body));
     if(!m.mine)line.append(m.reported?el('span','Шағым тіркелді'):button('Шағымдану',()=>confirm('Шағым тіркейсіз бе?')&&sync('report',m.id),true));feed.append(line);
    }
-   feed.scrollTop=feed.scrollHeight;
+   feed.scrollTop=wasAtBottom||op==='send'?feed.scrollHeight:previousScroll;
   }
   await sync();
-  if(feed.isConnected&&revision===navigationRevision)resultsRefresh=setInterval(()=>{if(!document.hidden)sync().catch(e=>{feed.replaceChildren();previous='';showError(e)})},6000);
+  if(feed.isConnected&&revision===navigationRevision)resultsRefresh=setInterval(()=>{
+    if(!document.hidden)sync().catch(error=>{if(feed.isConnected&&revision===navigationRevision)showError(error)});
+  },6000);
  }
  pick.onchange=()=>open().catch(showError);await open();
 }
@@ -1577,11 +1651,12 @@ async function renderRoute(next){
     noticeCenter(schedule, results, 'student');
     watchResults(resultsCard, results, async () => {
       const current = await rpc('calendar');
+      if(revision!==navigationRevision)return;
       const next = JSON.stringify(current);
       if (next === previousSchedule) return;
       previousSchedule = next;
       priority.replaceChildren(el('h2', 'Қазір орындауға болады'));
-      const active = current.filter(row => row.status === 'open');
+      const active = current.filter(row => row.status === 'open').sort((a,b)=>a.closes.localeCompare(b.closes));
       if (active.length) showCalendar(priority, active, true);
       else priority.append(el('p', 'Қазір ашық тапсырма жоқ. Келесі тапсырмалар күнтізбеде көрсетілген.'));
       calendarCard.replaceChildren(el('h2', 'Тапсырма күнтізбесі'));
