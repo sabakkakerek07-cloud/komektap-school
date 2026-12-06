@@ -133,7 +133,9 @@ export function runMission({card,work,id,answers,el,button,rpc,save,route,showEr
     current=stages.find(g=>g.questions.some(q=>!answers[q.id]));
     if(!current){
       caption.textContent='Ойындар аяқталды';
-      await save(true);if(!disposed)await route('results');
+      await save(true);
+      if(!disposed)await route('assignments');
+
       return;
     }
     const {key,questions}=current;

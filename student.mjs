@@ -58,13 +58,13 @@ function navigation(role) {
   mainLinks.replaceChildren();
   sectionLinks.replaceChildren();
   if (!role) return;
-  for (const [key, label] of [['home','Басты бет'],['classes',role === 'guardian' ? 'Балалар' : 'Сыныптар'],['assignments','Тапсырмалар'],...(role==='teacher'?[['learners','Оқушыларым'],['parents','Ата-аналар']]:[['family',role==='student'?'Ата-ананы қосу':'Баламды қосу']]),['chat','Хабарлар'],['results','Нәтижелер'],['notifications','Хабарламалар'],['profile','Профиль']]) {
+  for (const [key, label] of [['home','Басты бет'],['classes',role === 'guardian' ? 'Балалар' : 'Сыныптар'],['assignments','Тапсырмалар'],...(role==='teacher'?[['learners','Оқушыларым'],['parents','Ата-аналар']]:role==='guardian'?[['family','Баламды қосу']]:[]),['chat','Хабарлар'],['results','Нәтижелер'],['notifications','Хабарламалар'],['profile','Профиль']]) {
     const link = button(label, () => {
       if (view === key && area.children.length) { if (!wide.matches) menu.open=false; return; }
       if (key === 'profile') return settings();
       const tab={learners:2,parents:3,assignments:0}[key];
       const tabs=area.querySelector('.portal-tabs');
-      if(tab!=null&&tabs&&!area.classList.contains('loading')){tabs.children[tab].click();return;}
+      if(tab!=null&&tabs&&!area.loading){tabs.children[tab].click();return;}
       return route(key);
     }, true);
     link.dataset.view = key;
@@ -468,7 +468,7 @@ async function settings(recovery = false) {
         if (key.startsWith('komektap-') && key.includes(uid)) store.removeItem(key);
       }
     }
-    session = null;
+    session = null;routeProfile=null;
     await route('home');
     message.textContent = 'Аккаунт өшірілді.';
   });
@@ -772,18 +772,19 @@ async function teacher(next, revision) {
         apikey: supabasePublishableKey, 'Content-Type': 'application/json' }, body: '{}' });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || 'Бағалау іске аспады');
-    await showResults(await rpc('report'), resultsCard);
+    await rpc('report');
     message.textContent = result.graded ? 'Бір оқушының жұмысы бағаланды. «Қатемен жұмыс» бөлімінен нәтижені қарап, растаңыз.' : result.message;
   }, true));
-  const results = await rpc('report');
-  if (revision !== navigationRevision) return;
-  const resultsCard = await showResults(results);
-  resultsCard.hidden=next!=='results';
-  card.hidden=['results','notifications'].includes(next);
-  markView(next);
-  watchResults(resultsCard, results);
-  const schedules = await Promise.all(groups.map(group => rpc('teacher_homework', { p_class: group.id })));
-  if (revision === navigationRevision) noticeCenter(schedules.flat(), results, 'teacher');
+  card.hidden=next==='notifications';
+  const refreshNotices=async()=>{
+    const [results,schedules]=await Promise.all([
+      rpc('report'),
+      Promise.all(groups.map(group=>rpc('teacher_homework',{p_class:group.id}))),
+    ]);
+    if(revision===navigationRevision)noticeCenter(schedules.flat(),results,'teacher');
+  };
+  if(next==='notifications')await refreshNotices();
+  else void refreshNotices().catch(error=>{if(revision===navigationRevision)showError(error)});
 }
 
 function personLookup(form, group, role) {
@@ -892,13 +893,7 @@ async function classroom(group,next='assignments',groups=null) {
       parentItem.append(el('h3',row.guardian_name||'Ата-ана таңдалмаған'),el('p','Баласы — '+row.learner_name+' · '+group.name+' · '+group.grade+'-сынып'),el('p',row.guardian_email||''));
       if(row.student)learnerItem.append(button('Хат жазу',()=>startChat(group.id,row.student),true));
       if(row.guardian_approved)parentItem.append(button('Хат жазу',()=>startChat(group.id,row.guardian_request),true));
-      if (row.guardian_email) parentItem.append(el('p',row.guardian_approved ? 'Расталған' : row.guardian_request ? 'Растауға дайын' : 'Ата-ана мен оқушының өзара растауы күтіледі'));
-      if (row.student && row.guardian_request && !row.guardian_approved)
-        parentItem.append(button('Байланысты растау',async()=>{
-          await rpc('approve_guardian',{p_roster:row.id});
-          await refreshRoster();
-          message.textContent = 'Ата-ана байланысы расталды.';
-        }));
+      if (row.guardian_approved) parentItem.append(el('p','Сыныпқа қосылған'));
       const edit = formIn(reveal(parentItem,row.guardian_email ? 'Ата-ананы өзгерту' : 'Ата-ана қосу'),'Сақтау',async()=>{
         await rpc('change_roster',{p_roster:row.id,p_action:'set_guardian',p_parent:lookup.selected()});
         await refreshRoster();
@@ -1007,7 +1002,7 @@ function assignmentForm(card, group, loadMaterials, onPublished) {
     if(!closes.valid()||(!immediate&&!opens.valid()))return;
 
     if (busy || draftContext !== context() || !questions.length) throw new Error('Алдымен тапсырманы генерациялаңыз.');
-    if(mode.value==='game')validateGames(true);
+    if(mode.value==='game')validateGames();
     if(mode.value==='game'&&questions.some((q,i)=>sequence[i]==='sort'&&!validSortCard(q.prompt.value,q.choices.value.split('\n'),q.answer.value)))throw new Error('Сұрыптау ойынының бұрынғы жобасын жаңадан жасаңыз. Карточкада бір сөз, қораптарда қысқа санат атаулары болуы керек.');
     const selectedFormat = baseFormat(format.value);
     await rpc('assign_generated', { p_class: group.id, p_topic: topic.value, p_rule: (mode.value==='game' ? 'Ойын бағыты · '+sequence.join(',')+'\nОйын топтары · '+sortGroups.join(',')+'\n' : '') + rule.value,
@@ -1215,8 +1210,7 @@ function assignmentForm(card, group, loadMaterials, onPublished) {
       persistDraft();
     }
   }
-  let reviewed='';
-  function validateGames(publishing){
+  function validateGames(){
     const seen=new Set();
     for(let i=0;i<questions.length;i++){
       const key=sequence[i],q=questions[i],p=q.prompt.value.trim(),a=q.answer.value.trim(),opts=q.choices.value.split('\n').map(x=>x.trim()).filter(Boolean);
@@ -1234,17 +1228,14 @@ function assignmentForm(card, group, loadMaterials, onPublished) {
         for(const pair of pairs)pair.choices.value=values.join('\n');
       }
     }
-    const signature=JSON.stringify([context(),questions.map(q=>Object.values(q).map(x=>x.value))]);
-    if(publishing&&signature!==reviewed)throw Error('Алдымен «Ойынды алдын ала ойнау» арқылы тексеріңіз.');
-    if(!publishing)reviewed=signature;
   }
   async function previewGame(){
-    validateGames(false);
+    validateGames();
     const active=questions.map((q,i)=>({id:String(i+1),prompt:q.prompt.value+(['span','magnet'].includes(sequence[i])?'\n◇ '+JSON.stringify(q.answer.value.trim().split(sequence[i]==='span'?/\s+/:/\s*\+\s*/).sort((a,b)=>a.localeCompare(b))):''),choices:q.choices.value.split('\n').filter(Boolean)}));
     const previewCard=panel('Ойын көрінісі');
     const overlay=el('div','','game-preview-overlay');overlay.append(previewCard);document.body.append(overlay);
     const closes='infinity';
-    const {runMission}=await import('./mission.mjs?v=school5');
+    const {runMission}=await import('./mission.mjs?v=school6');
     const answers={};
     let cleanup=()=>{};
     const close=()=>{cleanup();overlay.remove();};
@@ -1395,7 +1386,7 @@ async function openWork(id) {
   }
   updateProgress();
   if(work.rule.startsWith('Ойын бағыты · ')){
-    const {runMission}=await import('./mission.mjs?v=school5');
+    const {runMission}=await import('./mission.mjs?v=school6');
     const cleanup=runMission({card,work,id,answers,el,button,rpc,save,route,showError,counter});
     const deadline=Date.parse(work.closes);
     const end=Number.isFinite(deadline)?setInterval(()=>{if(Date.now()>=deadline){clearInterval(end);route().catch(showError);}},300):undefined;
@@ -1453,26 +1444,24 @@ async function openWork(id) {
   updateClock();
 }
 
-async function familyPage(role,revision){
- const par=role==='guardian',card=panel(par?'Баламды қосу':'Ата-ананы қосу');
- card.append(el('p','Екі жақ та растағанда ата-ана баласының сыныптары мен бағаларын көре алады. Тек өз отбасыңызды растаңыз.'));
- const mail=field(card,'Тіркелген толық пошта',{type:'email'}),result=el('div'),list=el('div');
+function familyPage(){
+ const card=panel('Баламды қосу');
+ card.append(el('p','Мұғалім балаңызды тіркелген поштаңызға байланыстырған соң, оны осы жерден таба аласыз.'));
+ const mail=field(card,'Баланың тіркелген поштасы',{type:'email'}),result=el('div');
  mail.oninput=()=>result.replaceChildren();
- card.append(button('@gmail.com',()=>{if(!mail.value.includes('@'))mail.value+='@gmail.com'},true),button('Іздеу',async()=>{
-   if(!mail.reportValidity())return;const address=mail.value;
-   const person=await rpc('family',{op:'find',mail:address});
+ card.append(button('@gmail.com',()=>{
+   const value=mail.value.trim();
+   if(value&&!value.includes('@'))mail.value=value+'@gmail.com';
+   result.replaceChildren();mail.focus();
+ },true),button('Іздеу',async()=>{
+   if(!mail.reportValidity())return;
+   const address=mail.value;
+   const [child]=await rpc('family',{op:'find',mail:address});
    if(address!==mail.value)return;
-   result.replaceChildren(person?button(person.name+' · '+(par?'Баламды таңдау':'Ата-анамды таңдау'),()=>change('select',person.id)):el('p','Расталған аккаунт табылмады.'));
- }),result,list);
- async function change(op='list',peer){
-   const people=await rpc('family',{op,peer});result.replaceChildren();list.replaceChildren();
-   for(const p of people){
-    const row=el('article','','task');row.append(el('strong',p.name),el('p',p.ok?'Байланыс расталды':p.mine?'Екінші тараптың растауы күтіледі':'Сіздің растауыңыз күтіледі'));
-    if(!p.ok&&!p.mine)row.append(button('Растау',()=>change('select',p.id)));
-    row.append(button(p.ok?'Ажырату':'Бас тарту',()=>confirm('Байланысты тоқтатасыз ба?')&&change('remove',p.id),true));list.append(row);
-   }
- }
- await change();
+   result.replaceChildren(child
+     ?button(child.name+' · Баламның сыныбын ашу',()=>route('classes'))
+     :el('p','Бала табылмады. Мұғалімге өзіңіздің тіркелген поштаңызды беріңіз.'));
+ }),result);
 }
 let chatTarget;
 function startChat(c,id){chatTarget={c,id};return route('chat')}
@@ -1510,9 +1499,11 @@ async function chatPage(revision){
  }
  pick.onchange=()=>open().catch(showError);await open();
 }
+let routeProfile;
 async function route(next=view==='profile'?'home':view){
- const request=Symbol();area.loading=request;area.classList.add('loading');
- try{await renderRoute(next)}finally{if(area.loading===request)area.classList.remove('loading')}
+ const request=Symbol();area.loading=request;
+ const indicator=setTimeout(()=>{if(area.loading===request)area.classList.add('loading')},180);
+ try{await renderRoute(next)}finally{clearTimeout(indicator);if(area.loading===request){area.loading=null;area.classList.remove('loading')}}
 }
 async function renderRoute(next){
   const revision = ++navigationRevision;
@@ -1525,17 +1516,21 @@ async function renderRoute(next){
   area.replaceChildren();
   sessionStorage.setItem('practice-user',session?.user.id||'guest');
   if (!session) { navigation(null); markView('home'); return signIn(); }
-  title.textContent = 'Жеке кабинет';
   account.append(button('Профиль', () => settings(), true), button('Шығу', async () => {
     await authCall(client.auth.signOut({ scope: 'local' }));
     session = null;
     await route('home');
   }));
-  const profile = await rpc('profile');
+  const owner=session.user.id;
+  if (routeProfile?.owner!==owner) {
+    const request={owner,promise:rpc('profile')};routeProfile=request;
+    request.promise.catch(()=>{if(routeProfile===request)routeProfile=null});
+  }
+  const profile = await routeProfile.promise;
   if (revision !== navigationRevision) return;
   if(sidebar.dataset.owner!==session.user.id+profile?.role||sidebar.hidden){navigation(profile?.role);sidebar.dataset.owner=session.user.id+profile?.role;}
   markView(next);
-  if (!profile) return profileForm();
+  if (!profile) {routeProfile=null;return profileForm();}
   if(next==='home') title.textContent=roles[profile.role]+' кабинеті';
   if(next==='chat')return chatPage(revision);
   if(next==='results'){
@@ -1543,7 +1538,7 @@ async function renderRoute(next){
     if(revision!==navigationRevision)return;
     watchResults(await showResults(rows),rows);return;
   }
-  if(next==='family')return familyPage(profile.role,revision);
+  if(next==='family')return profile.role==='guardian'?familyPage():route('home');
   if (profile.role === 'teacher') {
     if (!profile.approved) {
       panel('Мұғалім мәртебесі').append(el('p', 'Тіркелу сақталды. Сынып ашу үшін жоба әкімшісінің растауы қажет.'));
@@ -1551,14 +1546,20 @@ async function renderRoute(next){
     }
     return teacher(next, revision);
   }
-  const [memberships,results]=await Promise.all([rpc('membership'),rpc('report')]);
+  const [memberships,schedule]=await Promise.all([
+    rpc('membership'),rpc(profile.role==='student'?'calendar':'family_calendar')
+  ]);
+  const results=[];
+  if(revision===navigationRevision && next==='notifications'){
+    const report=await rpc('report');
+    if(revision===navigationRevision)noticeCenter(schedule,report,profile.role);
+    return;
+  }
 
   if (revision !== navigationRevision) return;
   if (profile.role === 'student') {
     const card = panel('Менің сыныптарым');card.hidden=!['home','classes'].includes(next);
     card.append(el('p', memberships.length ? memberships.map(row => row.class).join(', ') : 'Мұғалім тіркелген поштаңызды сынып тізіміне қосқанда сынып осы жерде көрінеді.'));
-    const schedule = await rpc('calendar');
-    if (revision !== navigationRevision) return;
     const current = schedule.filter(row => row.status === 'open').sort((a,b)=>a.closes.localeCompare(b.closes));
     const priority = panel('Қазір орындауға болады');priority.hidden=next!=='home';if(next==='home')card.before(priority);
     if (current.length) showCalendar(priority, current, true);
@@ -1591,10 +1592,10 @@ async function renderRoute(next){
   } else {
     const card = panel('Балаңыздың сыныбы');
     if (!memberships.length) card.append(el('p', '«Баламды қосу» бөлімінде балаңыздың поштасын таңдаңыз.'));
+    card.append(button('Баламды қосу',()=>route('family'),true));
     for (const row of memberships)
       card.append(el('p', row.child + ' · ' + row.class + ' · ' + (row.approved ? 'Расталды' : 'Отбасылық байланыс расталмаған')));
-    const familySchedule = await rpc('family_calendar');
-    if (revision !== navigationRevision) return;
+    const familySchedule = schedule;
     const familyCard = panel('Балаңызға берілген тапсырмалар');
     showCalendar(familyCard, familySchedule, false);
     const familyResults = await showResults(results);
