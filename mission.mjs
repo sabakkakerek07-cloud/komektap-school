@@ -165,8 +165,8 @@ export function runMission({card,work,id,answers,el,button,rpc,save,route,showEr
     layer.gameAttempt={token,attempt};
     frame.title=games[key][0];caption.textContent=current.label+' · '+games[key][0];
     frame.onload=()=>{
-      const d=frame.contentDocument;if(!d||!current)return;
-      const update=()=>{for(const e of d.querySelectorAll('#stage,#round,#level,.eyebrow'))if(!e.children.length&&/1\s*\/\s*1\s*кезең/i.test(e.textContent))e.textContent=current.label+' · '+work.topic};
+      const d=frame.contentDocument;if(!d||!current)return;const full=d.getElementById("full");if(full)full.onclick=()=> (document.fullscreenElement?document.exitFullscreen():layer.requestFullscreen()).catch(showError);
+      const update=()=>{for(const e of d.querySelectorAll('#stage,#round,#level,.eyebrow'))if(!e.children.length&&/1\s*\/\s*1\s*(?:кезең|бөлме)/i.test(e.textContent))e.textContent=current.label+' · '+work.topic};
       if(current.tag.startsWith('v3')){update();new MutationObserver(update).observe(d.body,{childList:true,subtree:true})}
     };
     active=true;frame.srcdoc=source.replace(/<body(?:\s[^>]*)?>/i,m=>m+prefix);

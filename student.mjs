@@ -1244,7 +1244,7 @@ function assignmentForm(card, group, loadMaterials, onPublished) {
     const previewCard=panel('Ойын көрінісі');
     const overlay=el('div','','game-preview-overlay');overlay.append(previewCard);document.body.append(overlay);
     const closes='infinity';
-    const {runMission}=await import('./mission.mjs?v=school4');
+    const {runMission}=await import('./mission.mjs?v=school5');
     const answers={};
     let cleanup=()=>{};
     const close=()=>{cleanup();overlay.remove();};
@@ -1395,7 +1395,7 @@ async function openWork(id) {
   }
   updateProgress();
   if(work.rule.startsWith('Ойын бағыты · ')){
-    const {runMission}=await import('./mission.mjs?v=school4');
+    const {runMission}=await import('./mission.mjs?v=school5');
     const cleanup=runMission({card,work,id,answers,el,button,rpc,save,route,showError,counter});
     const deadline=Date.parse(work.closes);
     const end=Number.isFinite(deadline)?setInterval(()=>{if(Date.now()>=deadline){clearInterval(end);route().catch(showError);}},300):undefined;
