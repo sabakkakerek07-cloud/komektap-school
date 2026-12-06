@@ -561,13 +561,13 @@ async function editSchedule(row, refresh){
  dialog.append(el('p',closed?'Мерзімі өткен жұмыстың жауаптары ашылған. Бұрынғы баға сақталады; жаңа уақытпен бөлек көшірме жасалады.':'Орындалып жатқан жұмыстың аяқталуын ұзартуға болады.','field-hint'));
  const local=value=>new Date(Date.parse(value)+5*3600000).toISOString().slice(0,16);
  const {form,submit}=formIn(dialog,closed?'Көшірмені жариялау':'Сақтау',async()=>{
-  if((!started&&!opens.valid())||(!untimed&&!closes.valid()))return;
-  const result=await rpc('reschedule',{p_id:row.id,p_topic:topic.value,p_opens:started?row.opens:new Date(opens.value+'+05:00').toISOString(),p_closes:untimed?'infinity':new Date(closes.value+'+05:00').toISOString()});
+  if((!started&&!opens.valid())||!closes.valid())return;
+  const result=await rpc('reschedule',{p_id:row.id,p_topic:topic.value,p_opens:started?row.opens:new Date(opens.value+'+05:00').toISOString(),p_closes:new Date(closes.value+'+05:00').toISOString()});
   dialog.close();dialog.remove();await refresh();message.textContent=result.copied?'Тапсырма жаңа уақытпен қайта берілді. Бұрынғы нәтижелер сақталды.':'Тапсырманың уақыты жаңартылды.';
  });
  const topic=field(form,'Тақырып');topic.value=row.topic;
  const opens=calendarInput(form,'Ашылуы',closed?'':local(row.opens));
- const closes=untimed?null:calendarInput(form,'Аяқталуы',closed?'':local(row.closes));
+ const closes=calendarInput(form,'Аяқталуы',closed||untimed?'':local(row.closes));
  if(started)for(const c of opens.section.querySelectorAll('input,button'))c.disabled=true;
  form.append(submit,button('Бас тарту',()=>{dialog.close();dialog.remove()},true));
  dialog.addEventListener('cancel',()=>dialog.remove());dialog.showModal();
