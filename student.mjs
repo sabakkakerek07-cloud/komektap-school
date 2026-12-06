@@ -1058,8 +1058,10 @@ function assignmentForm(card, group, loadMaterials, onPublished) {
     syncSequence();
     updateDraftState();
     try{localStorage.removeItem(draftKey)}catch{}
-    message.textContent = 'Тапсырма жарияланды.';
-    try{await onPublished()}
+    try{
+      await onPublished();
+      message.textContent='Тапсырма жарияланды.';
+    }
     catch{message.textContent='Тапсырма жарияланды. Тізімді жаңарту үшін «Тапсырмалар» бөліміне өтіңіз.'}
   });
 
