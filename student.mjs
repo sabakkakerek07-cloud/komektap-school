@@ -857,8 +857,19 @@ async function classroom(group) {
         await rpc('change_roster',{p_roster:row.id,p_action:'remove_student'});
         await refreshRoster();
         message.textContent = 'Оқушы сыныптан шығарылды.';
+        const replacement=el('div');
+        let parentLookup;
         const restore=button(row.learner_name+' · Сыныпқа қайтару',async()=>{
-          await rpc('add_registered',{p_class:group.id,p_email:row.learner_email,p_parent:row.guardian_email||null});
+          try {
+            await rpc('add_registered',{p_class:group.id,p_email:row.learner_email,p_parent:parentLookup?parentLookup.selected():row.guardian_email||null});
+          } catch(error) {
+            if (!parentLookup && /ата-ана/i.test(error.message)) {
+              restore.before(replacement);
+              parentLookup=personLookup(replacement,group,'guardian');
+            }
+            throw error;
+          }
+          replacement.remove();
           restore.remove();await refreshRoster();message.textContent='Оқушы қайтарылды. Ата-ананың байланысын тексеріңіз.';
         },true);
         learnerRows.before(restore);
@@ -1457,7 +1468,8 @@ async function route(next = view === 'profile' ? 'home' : view) {
       else priority.append(el('p', 'Қазір ашық тапсырма жоқ. Келесі тапсырмалар күнтізбеде көрсетілген.'));
       calendarCard.replaceChildren(el('h2', 'Тапсырма күнтізбесі'));
       showCalendar(calendarCard, current, true);
-      noticeCenter(current, await rpc('report'), 'student');
+      const updatedResults=await rpc('report');
+      if(revision===navigationRevision)noticeCenter(current,updatedResults,'student');
     });
   } else {
     const card = panel('Балаңыздың сыныбы');
