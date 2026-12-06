@@ -35,7 +35,8 @@ main{width:min(1010px,calc(100% - 24px));margin:auto;padding:2px 0 23px;display:
 @keyframes shine{from{scale:.7;opacity:.3}to{scale:1;opacity:1}}
 @media(max-width:560px){header{padding-block:12px}main{gap:10px}.head{display:grid;padding:12px}.hud{gap:4px}.rack,.deck{gap:5px}.pocket{height:43px}.crossing{padding:33px 6px 23px}.crossing:before{top:30px;bottom:18px}.plank,.deck{min-height:56px}.anchor{font-size:19px;top:12px}.feedback{font-size:12px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;transition-duration:0ms!important}}
-</style><style>.crossing.ready:after{content:"✦";pointer-events:none;position:absolute;top:20%;left:3%;font-size:28px;color:#fff4b2;text-shadow:0 0 8px #fff,0 0 25px #f9d763;animation:crossing-light .85s ease-in-out both}@keyframes crossing-light{0%{left:3%;opacity:.3}40%{opacity:1}100%{left:94%;opacity:.9}}</style>
+</style>
+<link rel="stylesheet" href="../dashboard.css?v=1"><style>.crossing.ready:after{content:"✦";pointer-events:none;position:absolute;top:20%;left:3%;font-size:28px;color:#fff4b2;text-shadow:0 0 8px #fff,0 0 25px #f9d763;animation:crossing-light .85s ease-in-out both}@keyframes crossing-light{0%{left:3%;opacity:.3}40%{opacity:1}100%{left:94%;opacity:.9}}</style>
 <body><div class="world" id="world">
 <header><div class="brand"><span class="logo" aria-hidden="true">К</span>Komektap</div><div class="tools"><button class="tool" id="sound" title="Дыбыс" aria-label="Дыбыс" aria-pressed="false">♫</button><button class="tool" id="full" title="Толық экран" aria-label="Толық экран">⛶</button></div></header><p id="grade-mode" style="margin:0 auto 8px;padding:5px 12px;border-radius:10px;background:#132b39;color:#fff2cd;font-size:13px;text-align:center" role="status"></p>
 <main id="game">
