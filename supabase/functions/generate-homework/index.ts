@@ -85,14 +85,16 @@ Deno.serve(async request => {
       replace: clip(input.replace, 1000) });
     const maxTokens = Math.min(18000, 2500 + count * 500);
     const providerDeadline = Date.now() + 85000;
-    const requestModel = () => {
+    const requestModel = (fallback: boolean) => {
       const remaining = providerDeadline - Date.now();
       if (remaining <= 0) throw new Error('provider_deadline');
       return fetch('https://api.openai.com/v1/chat/completions', {
-        method: 'POST', signal: AbortSignal.timeout(Math.min(40000, remaining)),
+        method: 'POST', signal: AbortSignal.timeout(Math.min(fallback ? 48000 : 35000, remaining)),
         headers: { Authorization: 'Bearer ' + openaiKey, 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          model: 'gpt-6.1-terra', max_completion_tokens: maxTokens, reasoning_effort: 'low',
+          model: fallback ? 'gpt-4.1-mini' : 'gpt-6.1-terra',
+          max_completion_tokens: maxTokens,
+          ...(fallback ? {} : {reasoning_effort: 'low'}),
           response_format: { type: 'json_schema', json_schema: { name: 'homework', strict: true, schema: draftSchema } },
           messages: [{ role: 'system', content: improvedInstruction }, { role: 'user', content: task }],
         }),
@@ -101,9 +103,10 @@ Deno.serve(async request => {
     let value: any;
     let questions: Array<{ prompt: string; choices: string[]; answer: string; explanation: string }> = [];
     let lastFailure = 'no_provider';
+    let fallback = false;
     for (let attempt = 0; attempt < 2; attempt++) {
         try {
-          const response = await requestModel();
+          const response = await requestModel(fallback);
           if (!response.ok) {
             const body = await response.text();
             lastFailure = 'openai_http_' + response.status;
@@ -113,7 +116,11 @@ Deno.serve(async request => {
             // Keep the reason observable without logging credentials or prompt contents.
             const detail = (() => { try { return String(JSON.parse(body).error?.message ?? '').slice(0, 240); } catch { return ''; } })();
             console.error('generate-homework provider', lastFailure, detail);
-            if (response.status === 429 && attempt === 0) {
+            if (attempt === 0 && [408, 500, 502, 503, 504].includes(response.status)) {
+              fallback = true;
+              continue;
+            }
+            if (response.status === 429 && code !== 'insufficient_quota' && attempt === 0) {
               const seconds = Number(response.headers.get('retry-after'));
               if (Number.isFinite(seconds) && seconds > 0 && seconds <= 5) {
                 await new Promise(resolve => setTimeout(resolve, seconds * 1000));
@@ -154,7 +161,10 @@ Deno.serve(async request => {
           lastFailure = '';
           break;
         } catch (error) {
-          lastFailure = 'openai_' + (error instanceof Error ? error.message : 'unknown');
+          const timedOut = error instanceof Error && (
+            error.name === 'TimeoutError' || error.name === 'AbortError' || /timed?\s*out|timeout/i.test(error.message));
+          if (timedOut) fallback = true;
+          lastFailure = timedOut ? 'openai_timeout' : 'openai_' + (error instanceof Error ? error.message : 'unknown');
           console.error('generate-homework draft', lastFailure);
         }
       if (!lastFailure) break;
@@ -168,7 +178,7 @@ Deno.serve(async request => {
         return reply(503, { error: 'GPT-6.1 Terra бұл API жобасында қолжетімсіз. Әкімші модельге рұқсатты тексеруі керек.' });
       if (lastFailure.startsWith('openai_http_429'))
         return reply(429, { error: 'OpenAI сұрау лимитіне жетті. Бірнеше минуттан кейін қайта байқап көріңіз.' });
-      if (/_http_(408|50[0234])|provider_deadline|TimeoutError/.test(lastFailure))
+      if (/_http_(408|50[0234])|provider_deadline|openai_timeout/.test(lastFailure))
         return reply(503, { error: 'OpenAI қазір жауап бермеді. Біраздан кейін қайта жасап көріңіз.' });
       if (isSort && lastFailure.endsWith('_invalid_sort_layout'))
         return reply(422, { error: 'ЖИ сөздер мен қораптарды сұрыптау ойынына сай құра алмады. Қайта жасап көріңіз.' });
