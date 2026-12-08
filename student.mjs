@@ -1,6 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { supabaseUrl, supabasePublishableKey } from './auth-config.mjs';
 import { materialTypes, readMaterial, relevantMaterial } from './materials.mjs';
+import { createAIClient } from './ai-client.mjs';
 
 const client = createClient(supabaseUrl, supabasePublishableKey, { auth: { flowType: 'pkce' } });
 const area = document.querySelector('#workspace');
@@ -279,17 +280,15 @@ async function rpc(name, args) {
   return data;
 }
 
+let aiStorage;
+try { aiStorage = sessionStorage; } catch {}
+const requestAI = createAIClient({
+  url: supabaseUrl, key: supabasePublishableKey, storage: aiStorage,
+  getSession: async () => (await authCall(client.auth.getSession())).session,
+  refreshSession: async () => (await authCall(client.auth.refreshSession())).session,
+});
 async function generateDraft(payload) {
-  const { session: activeSession } = await authCall(client.auth.getSession());
-  if (!activeSession) throw new Error('Аккаунтқа қайта кіріңіз.');
-  const response = await fetch(supabaseUrl + '/functions/v1/generate-homework', {
-    method: 'POST', headers: { Authorization: 'Bearer ' + activeSession.access_token,
-      apikey: supabasePublishableKey, 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  });
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.error || 'Генерация қызметі жауап бермеді.');
-  return result;
+  return requestAI('generate-homework', payload);
 }
 
 function materialFiles(card, group) {
@@ -791,12 +790,7 @@ async function teacher(next, revision) {
   const service = reveal(card, 'Қосымша: жазбаша жұмыстарды қайта тексеру');
   service.append(el('p', 'Әдетте бағалау автоматты түрде жүреді. Тек нәтиже кідірсе қолданыңыз.'));
   service.append(button('Қазір қайта тексеру', async () => {
-    const { session: activeSession } = await authCall(client.auth.getSession());
-    const response = await fetch(supabaseUrl + '/functions/v1/grade-examples', {
-      method: 'POST', headers: { Authorization: 'Bearer ' + activeSession.access_token,
-        apikey: supabasePublishableKey, 'Content-Type': 'application/json' }, body: '{}' });
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.error || 'Бағалау іске аспады');
+    const result = await requestAI('grade-examples');
     await rpc('report');
     message.textContent = result.graded ? 'Бір оқушының жұмысы бағаланды. «Қатемен жұмыс» бөлімінен нәтижені қарап, растаңыз.' : result.message;
   }, true));

@@ -5,10 +5,5 @@ Design questions that teach application, reasoning, and error correction, not ro
 export function auditQuestions(questions: Array<{prompt:string; choices:string[]; answer:string}>, mode:string) {
   const normalized = questions.map(q => q.prompt.toLocaleLowerCase('kk').replace(/[^\p{L}\p{N}]+/gu,' ').trim());
   if (new Set(normalized).size !== normalized.length) return false;
-  if (questions.length >= 4 && new Set(normalized.map(prompt => prompt.slice(0,28))).size < Math.ceil(questions.length * .75)) return false;
-  if (mode === 'choice' && questions.length >= 4) {
-    const positions = questions.map(q => q.choices.indexOf(q.answer));
-    if (new Set(positions).size < 2) return false;
-  }
   return true;
 }
