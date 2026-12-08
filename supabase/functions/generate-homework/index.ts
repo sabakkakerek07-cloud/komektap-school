@@ -32,7 +32,19 @@ async function search(topic: string) {
 }
 
 Deno.serve(async request => {
+  let reservation: any;
+  let required: Record<string, string>;
   const requestId = crypto.randomUUID();
+  const respond = async (status: number, body: any) => {
+    if (reservation?.lease_id) {
+      const saved = await databaseJSON(url + '/rest/v1/rpc/komektap_generation_finish', {
+        method: 'POST', headers: required, body: JSON.stringify({ p_request: reservation.request_id,
+          p_lease: reservation.lease_id, p_status: status, p_result: body }),
+      });
+      if (!saved) return reply(409, { error: 'Бұл сұрау жаңартылған. Қайта тексеріңіз.', code: 'lease_expired' });
+    }
+    return reply(status, { ...body, requestId: reservation?.request_id ?? requestId });
+  };
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
   if (request.method !== 'POST') return reply(405, { error: 'POST қажет.' });
   try {
@@ -44,7 +56,7 @@ Deno.serve(async request => {
     try { input = JSON.parse(raw); } catch { return reply(400, { error: 'Сұрау пішімі дұрыс емес.', code: 'invalid_input' }); }
     if (!input || typeof input !== 'object' || Array.isArray(input))
       return reply(400, { error: 'Сұрау пішімі дұрыс емес.', code: 'invalid_input' });
-    const required = { 'Authorization': authorization, 'apikey': anon, 'Content-Type': 'application/json' };
+    required = { 'Authorization': authorization, 'apikey': anon, 'Content-Type': 'application/json' };
     const access = await fetch(url + '/rest/v1/rpc/komektap_classes', { method: 'POST', headers: required, body: '{}', signal: AbortSignal.timeout(8000) });
     if (!access.ok) return reply(access.status === 401 ? 401 : access.status >= 500 ? 503 : 403,
       { error: access.status === 401 ? 'Аккаунтқа қайта кіріңіз.' : access.status >= 500 ? 'Сервер уақытша жауап бермеді.' : 'Мұғалім рұқсаты қажет.' });
@@ -61,10 +73,23 @@ Deno.serve(async request => {
     }
     const openaiKey = Deno.env.get('OPENAI_API_KEY');
     if (!openaiKey) return reply(503, { error: 'OpenAI API кілті орнатылмаған. Әкімшіге хабарласыңыз.' });
-    const allowed = await databaseJSON(url + '/rest/v1/rpc/komektap_generation_quota', {
-      method: 'POST', headers: required, body: '{}',
+    const clientRequest = input.requestId ?? requestId;
+    if (typeof clientRequest !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(clientRequest))
+      return reply(400, { error: 'Сұрау нөмірі дұрыс емес.', code: 'invalid_request_id' });
+    const { requestId: ignored, ...payload } = input;
+    reservation = await databaseJSON(url + '/rest/v1/rpc/komektap_generation_begin', {
+      method: 'POST', headers: required,
+      body: JSON.stringify({ p_request: clientRequest, p_input: payload }),
     });
-    if (!allowed) return reply(429, { error: 'Бүгінгі генерация шегі аяқталды.', code: 'daily_limit', retryable: false });
+    if (reservation.status === 'completed' || reservation.status === 'failed')
+      return reply(reservation.http_status, { ...reservation.result, requestId: clientRequest });
+    if (reservation.status === 'running')
+      return reply(202, { pending: true, requestId: clientRequest, retryAfter: 2 });
+    if (reservation.status === 'conflict')
+      return reply(409, { error: 'Сұрау деректері өзгерген. Генерацияны қайта бастаңыз.', code: 'request_conflict' });
+    if (reservation.status === 'limited')
+      return reply(429, { error: 'Бүгінгі генерация шегі аяқталды.', code: 'daily_limit', retryable: false });
+    if (reservation.status !== 'claimed') throw new AIError('database_unavailable', 503, true);
     const docs = Array.isArray(input.materials) ? input.materials.filter((part: any) => part && typeof part === 'object').slice(0,16).map((part: any) => ({
       name: clip(part.name,200), kind: part.kind === 'ktp' ? 'ktp' : 'book',
       section: clip(part.section,120), excerpt: clip(part.excerpt,2500),
@@ -148,7 +173,7 @@ Deno.serve(async request => {
     const evidence = quote.length >= 12 && code && docs.find((part: any) =>
       part.kind === 'ktp' && normalize(part.excerpt).includes(normalize(quote)) &&
       part.excerpt.includes(code));
-    return reply(200, {
+    return await respond(200, {
       rule: clip(value.rule,10000), questions, searchNote,
       period: evidence ? clip(value.period,140) : '',
       objective: evidence ? objective : '',
@@ -158,6 +183,8 @@ Deno.serve(async request => {
   } catch (error) {
     const failure = publicFailure(error);
     console.warn(JSON.stringify({ event: 'generate-homework-failed', code: failure.body.code, requestId }));
-    return reply(failure.status, { ...failure.body, requestId });
+    try { return await respond(failure.status, failure.body); }
+    catch { return reply(503, { error: 'Нәтижені сақтау мүмкін болмады. Қайта байқап көріңіз.',
+      code: 'database_unavailable', retryable: true, requestId: reservation?.request_id ?? requestId }); }
   }
 });

@@ -47,7 +47,7 @@ Deno.serve(async request => {
     if (!key) throw new AIError('provider_auth',503);
     job = await rpc('komektap_ai_claim', { p_teacher: actor });
     if (!job) return reply(200, { graded: 0, message: 'Қазір өңдеуге дайын жазбаша жұмыс жоқ. Кезектегі жұмыс қайта тексеру уақытын немесе қызмет лимитінің жаңаруын күтуі мүмкін.' });
-    if (!Array.isArray(job.questions) || !job.questions.length || job.questions.length > 30)
+    if (!job.lease_id || !Array.isArray(job.questions) || !job.questions.length || job.questions.length > 30)
       throw new AIError('invalid_output');
     const questions = job.questions.map((q: any) => ({
       id: clip(q.id, 16), question: clip(q.prompt, 2000),
@@ -90,7 +90,7 @@ Deno.serve(async request => {
         mistake, correction, explanation: answered ? item.explanation.trim() : 'Жауап берілмеген.', correct: score === 10 };
     });
     const score = feedback.reduce((sum: number, item: any) => sum + item.score, 0) / feedback.length;
-    const completed = await rpc('komektap_ai_finish', { p_homework: job.homework_id, p_student: job.student,
+    const completed = await rpc('komektap_ai_finish_claim', { p_homework: job.homework_id, p_student: job.student, p_lease: job.lease_id,
       p_score: score, p_feedback: feedback, p_error: null });
     if (!completed) throw new AIError('database_unavailable',503,true);
     return reply(200, { graded: 1 });
@@ -99,11 +99,13 @@ Deno.serve(async request => {
     console.warn(JSON.stringify({ event: 'grade-examples-failed', code: failure.body.code, requestId }));
     if (job?.lease_id) {
       try {
-        await rpc('komektap_ai_finish', {
-          p_homework: job.homework_id, p_student: job.student,
+        await rpc('komektap_ai_finish_claim', {
+          p_homework: job.homework_id, p_student: job.student, p_lease: job.lease_id,
           p_score: null, p_feedback: null, p_error: failure.body.code,
+          p_retry_seconds: failure.body.retryable
+            ? Math.max(30 * (2 ** Math.max(0,(job.attempts ?? 1)-1)), failure.body.retryAfter) : null,
         });
-      } catch { /* Keep the original claim when the database is unreachable. */ }
+      } catch { /* Lease expiry lets the next worker recover; stale workers cannot save a result. */ }
     }
     return reply(failure.status, { ...failure.body, requestId });
   }

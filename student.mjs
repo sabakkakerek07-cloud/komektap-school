@@ -288,7 +288,7 @@ const requestAI = createAIClient({
   refreshSession: async () => (await authCall(client.auth.refreshSession())).session,
 });
 async function generateDraft(payload) {
-  return requestAI('generate-homework', payload);
+  return requestAI('generate-homework', payload, { deduplicate: true });
 }
 
 function materialFiles(card, group) {
