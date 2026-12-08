@@ -1065,7 +1065,7 @@ function assignmentForm(card, group, loadMaterials, onPublished) {
     catch{message.textContent='Тапсырма жарияланды. Тізімді жаңарту үшін «Тапсырмалар» бөліміне өтіңіз.'}
   });
 
-  const mode=field(form,'1. Орындау тәсілі',{options:{'':'Таңдаңыз',standard:'Кәдімгі тапсырма',game:'Ойын арқылы'}});
+  const mode=field(form,'1. Орындау тәсілі',{options:{'':'Таңдаңыз',standard:'Тапсырма',game:'Ойын арқылы'}});
   const format = field(form,'Тапсырма форматы',{options:{'':'Форматты таңдаңыз',...taskKinds,...Object.fromEntries(Object.entries(missions).map(([k,v])=>[k,v[0]]))}});
   for(const option of format.options)if(missions[option.value])option.hidden=true;
   const gameGallery=el('div','','game-gallery');gameGallery.hidden=true;
