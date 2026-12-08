@@ -43,6 +43,15 @@ begin
         'result','{"error":"Генерация үзілді. Қайта бастаңыз.","code":"generation_expired","retryable":false}'::jsonb);
     end if;
   end if;
+  -- Lock the shared pool after the per-request/teacher locks. Limit is global, not per Edge instance.
+  perform pg_advisory_xact_lock(740126,11);
+  if exists(select 1 from komektap.ai_provider_health where provider='openai' and blocked_until>clock_timestamp()) then
+    return jsonb_build_object('status','paused'); end if;
+  if (select count(*) from komektap.generation_jobs where status='claimed'
+      and claimed_at>clock_timestamp()-interval '120 seconds')>=2
+    or exists(select 1 from komektap.generation_jobs where teacher=owner_id and status='claimed'
+      and claimed_at>clock_timestamp()-interval '120 seconds') then
+    return jsonb_build_object('status','busy'); end if;
   if not public.komektap_generation_quota() then return jsonb_build_object('status','limited'); end if;
   token:=gen_random_uuid(); tries:=coalesce(existing.attempts,0)+1;
   insert into komektap.generation_jobs(request_id,teacher,input_hash,lease_id,attempts)
@@ -98,6 +107,9 @@ begin
     where status='claimed' and attempts>=3 and claimed_at<clock_timestamp()-interval '120 seconds';
   if p_teacher is null and exists(select 1 from komektap.ai_provider_health where provider='openai'
     and blocked_until>clock_timestamp()) then return null; end if;
+  -- Reserve one worker for grading, independently of the generation pool.
+  if exists(select 1 from komektap.ai_grading_jobs where status='claimed'
+    and claimed_at>clock_timestamp()-interval '120 seconds') then return null; end if;
   if coalesce((select attempts from komektap.ai_grading_usage where day=today),0)>=30
     or coalesce((select sum(attempts) from komektap.ai_grading_usage where day>=date_trunc('month',today)::date),0)>=300
     then return null; end if;

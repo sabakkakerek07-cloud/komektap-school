@@ -30,10 +30,9 @@ test('simultaneous identical clicks share one request', async () => {
   const {client,calls}=setup(()=>new Promise(resolve=>finish=resolve));
   const first=client('generate-homework',{topic:'Етістік'},{deduplicate:true});
   const second=client('generate-homework',{topic:'Етістік'},{deduplicate:true});
-  assert.equal(first,second);
   while(!finish)await new Promise(resolve=>setImmediate(resolve));
   finish(Response.json({questions:[]}));
-  await first;
+  assert.deepEqual(await first,await second);
   assert.equal(calls.length,1);
 });
 test('expired session is refreshed once and keeps the generation identity', async () => {
@@ -68,4 +67,16 @@ test('grading is never automatically repeated after an uncertain network respons
 test('unavailable browser storage does not prevent generation', async () => {
   const {client}=setup(()=>Response.json({questions:[]}),{storage:{getItem(){throw Error()},setItem(){throw Error()}}});
   assert.deepEqual(await client('generate-homework',{}, {deduplicate:true}),{questions:[]});
+});
+
+test('different accounts never share an in-flight response',async()=>{
+  let owner='first';const finish=[];
+  const {client,calls}=setup(()=>new Promise(resolve=>finish.push(resolve)),{
+    getSession:async()=>({user:{id:owner},access_token:owner})});
+  const a=client('generate-homework',{});
+  while(finish.length<1)await new Promise(resolve=>setImmediate(resolve));
+  owner='second';const b=client('generate-homework',{});
+  while(finish.length<2)await new Promise(resolve=>setImmediate(resolve));
+  finish[0](Response.json({owner:'first'}));finish[1](Response.json({owner:'second'}));
+  assert.equal((await a).owner,'first');assert.equal((await b).owner,'second');assert.equal(calls.length,2);
 });

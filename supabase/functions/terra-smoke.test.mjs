@@ -145,6 +145,18 @@ test('an in-progress duplicate returns a pollable identity without calling the m
   assert.deepEqual(await response.json(),{pending:true,requestId,retryAfter:2});
   assert.equal(calls(),0);
 });
+
+test('busy generation pool waits without calling the model or reserving another result',async()=>{
+  const requestId='11111111-1111-4111-8111-111111111111';
+  const calls=generationFetch({begin:{status:'busy'}});
+  const response=await generate(draftRequest({requestId}));
+  assert.equal(response.status,202);assert.equal((await response.json()).queued,true);assert.equal(calls(),0);
+});
+test('provider cooldown stops new generation but cached work remains readable',async()=>{
+  const calls=generationFetch({begin:{status:'paused'}});
+  const response=await generate(draftRequest());
+  assert.equal(response.status,503);assert.equal((await response.json()).code,'provider_cooling_down');assert.equal(calls(),0);
+});
 test('legitimate questions with a common introductory phrase are accepted and saved',async()=>{
   let saved;
   const draft={rule:'Етістік қимылды білдіреді.',period:'',objective:'',evidence:'',questions:

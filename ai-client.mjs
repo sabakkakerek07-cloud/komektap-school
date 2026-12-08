@@ -3,8 +3,8 @@ export function createAIClient({ url, key, getSession, refreshSession, storage,
   fetcher = (...args) => fetch(...args), sleep = ms => new Promise(resolve => setTimeout(resolve, ms)),
   now = () => Date.now(), budgetMs = 140000 }) {
   const inFlight = new Map();
-  async function run(path, payload, deduplicate) {
-    let session = await getSession();
+  async function run(path, payload, deduplicate, initialSession) {
+    let session = initialSession;
     if (!session) throw new Error('Аккаунтқа қайта кіріңіз.');
     const owner = session.user.id;
     let storageKey, requestId;
@@ -66,10 +66,12 @@ export function createAIClient({ url, key, getSession, refreshSession, storage,
     }
     throw new Error('Генерация әлі аяқталмады. Қайта бассаңыз, сол сұраудың күйі тексеріледі.');
   }
-  return (path, payload = {}, { deduplicate = false } = {}) => {
-    const key = path + ':' + JSON.stringify(payload);
+  return async (path, payload = {}, { deduplicate = false } = {}) => {
+    const initialSession = await getSession();
+    if (!initialSession) throw new Error('Аккаунтқа қайта кіріңіз.');
+    const key = initialSession.user.id + ':' + path + ':' + JSON.stringify(payload);
     if (inFlight.has(key)) return inFlight.get(key);
-    const promise = run(path, payload, deduplicate).finally(() => inFlight.delete(key));
+    const promise = run(path, payload, deduplicate, initialSession).finally(() => inFlight.delete(key));
     inFlight.set(key, promise);
     return promise;
   };

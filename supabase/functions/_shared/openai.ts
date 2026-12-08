@@ -50,6 +50,7 @@ type Options = { key: string; body: Record<string, any>; fallbackBody?: Record<s
   fetcher?: typeof fetch; sleep?: (ms: number) => Promise<void> };
 
 export async function completeJSON(options: Options) {
+  const started = Date.now();
   const fetcher = options.fetcher ?? ((...args: Parameters<typeof fetch>) => fetch(...args));
   const sleep = options.sleep ?? (ms => new Promise(resolve => setTimeout(resolve, ms)));
   let fallback = false;
@@ -81,7 +82,17 @@ export async function completeJSON(options: Options) {
       if (choice?.finish_reason === 'length') throw new AIError('output_incomplete', 422);
       if (choice?.finish_reason !== 'stop' || typeof choice?.message?.content !== 'string')
         throw new AIError('invalid_output');
-      try { return JSON.parse(choice.message.content); }
+      try {
+        const parsed = JSON.parse(choice.message.content);
+        console.info(JSON.stringify({event:'ai-completed',task:options.label,
+          requestId:options.requestId,providerRequestId:requestId,
+          requestedModel:(fallback?options.fallbackBody:options.body)?.model,
+          model:typeof data.model==='string'?data.model:'unreported',fallback,
+          attempt:attempt+1,durationMs:Date.now()-started,
+          inputTokens:data.usage?.prompt_tokens,outputTokens:data.usage?.completion_tokens,
+          cachedTokens:data.usage?.prompt_tokens_details?.cached_tokens}));
+        return parsed;
+      }
       catch { throw new AIError('invalid_output'); }
     } catch (error) {
       last = error instanceof AIError ? error : new AIError(
