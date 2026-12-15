@@ -406,7 +406,7 @@ function signIn(mode = 'login') {
   form.append(submit);
   const navigation = el('div', '', 'toolbar auth-links');
   if (mode !== 'login') navigation.append(button('Кіру бетіне', () => signIn(), true));
-  if (mode !== 'register') navigation.append(button('Тіркелу', () => signIn('register'), true));
+  if (mode !== 'register') navigation.append(button('Тіркелу', () => authCall(client.auth.signInWithOAuth({ provider: 'google', options: { redirectTo } })), true));
   if (mode === 'login') navigation.append(button('Құпиясөзді ұмыттыңыз ба?', () => signIn('reset'), true));
   card.append(navigation);
 }
@@ -1196,7 +1196,7 @@ function assignmentForm(card, group, loadMaterials, onPublished) {
     try {
       const materials = await loadMaterials(currentTopic);
       activity.textContent = currentTopic + (row ? ' · Сұрақ жаңартылып жатыр…' : ' · '+count.value+' сұрақ жасалып жатыр…');
-      const make=(instruction,n,gameKind)=>generateDraft({classId:group.id,topic:currentTopic,gameKind,format:'Қиындық: '+difficultyLabel+' · '+instruction,count:n,materials,replace:row?.prompt.value,mode:selectedFormat==='survey'?'survey':['test','match'].includes(selectedFormat)?'choice':'text'});
+      const make=(instruction,n,gameKind)=>generateDraft({classId:group.id,topic:currentTopic,gameKind,format:'Қиындық: '+difficultyLabel+' · '+instruction,count:n,materials,replace:row?.prompt.value,teacherNote:teacherNote.value.trim(),mode:selectedFormat==='survey'?'survey':['test','match'].includes(selectedFormat)?'choice':'text'});
       let result;
       if(mode.value==='game'){
         const keys=row?sequence.slice(questions.indexOf(row),questions.indexOf(row)+amount):[...sequence];
@@ -1319,7 +1319,7 @@ function assignmentForm(card, group, loadMaterials, onPublished) {
     }
     preview.append(button('Ойынды алдын ала ойнау',previewGame));
   }
-  const generate = button('✦ ЖИ арқылы ойын жасау', () => requestDraft());
+  const teacherNote = field(form, 'Қосымша нұсқаулық', { type: 'textarea', required: false, maxlength: 2000 }); teacherNote.placeholder = 'Мысалы: тек жалқы және жалпы есімді оқыт, басқа тақырыпты қоспа.'; const generate = button('✦ ЖИ арқылы ойын жасау', () => requestDraft());
   draft.prepend(curriculum);
   draft.append(sources,preview,editor,submit);
   const activity = el('div','','generation-state');
