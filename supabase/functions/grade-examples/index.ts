@@ -3,7 +3,7 @@ import { AIError, completeJSON, databaseJSON, publicFailure } from '../_shared/o
 // Invoke only from an authenticated teacher's result page. The browser never
 // receives the OpenAI credential or the private answer key.
 const origin = 'https://sabakkakerek07-cloud.github.io';
-const origins = [origin, 'https://komektap.netlify.app'];
+const origins = [origin, 'https://komektap.netlify.app', 'https://komektap.pages.dev'];
 const cors = { 'Access-Control-Allow-Origin': origin, 'Vary': 'Origin', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
 const url = Deno.env.get('SUPABASE_URL')!;
 const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
