@@ -2,7 +2,7 @@ import { qualityInstruction, teachingExamples, auditQuestions } from './quality.
 import { selectMaterials } from './context.ts';
 import { AIError, completeJSON, databaseJSON, publicFailure } from '../_shared/openai.ts';
 const production = 'https://sabakkakerek07-cloud.github.io';
-const allowedOrigins = [production, 'https://komektap.netlify.app'];
+const allowedOrigins = [production, 'https://komektap.netlify.app', 'https://komektap.pages.dev'];
 const cors = {
   'Access-Control-Allow-Origin': production,
   'Vary': 'Origin',
