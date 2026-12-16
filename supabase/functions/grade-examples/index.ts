@@ -3,7 +3,8 @@ import { AIError, completeJSON, databaseJSON, publicFailure } from '../_shared/o
 // Invoke only from an authenticated teacher's result page. The browser never
 // receives the OpenAI credential or the private answer key.
 const origin = 'https://sabakkakerek07-cloud.github.io';
-const cors = { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
+const origins = [origin, 'https://komektap.netlify.app'];
+const cors = { 'Access-Control-Allow-Origin': origin, 'Vary': 'Origin', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
 const url = Deno.env.get('SUPABASE_URL')!;
 const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 
@@ -19,6 +20,8 @@ async function rpc(name: string, args: Record<string, unknown>) {
 const clip = (value: unknown, max: number) => String(value ?? '').slice(0, max);
 
 Deno.serve(async request => {
+  const callerOrigin = request.headers.get('origin') ?? '';
+  cors['Access-Control-Allow-Origin'] = origins.includes(callerOrigin) ? callerOrigin : origin;
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
   if (request.method !== 'POST') return reply(405, { error: 'method_not_allowed' });
   const requestId = crypto.randomUUID();
@@ -31,7 +34,7 @@ Deno.serve(async request => {
         return reply(401, { error: 'unauthorized' });
     } catch { return reply(401, { error: 'unauthorized' }); }
   } else {
-    if (request.headers.get('origin') !== origin) return reply(403, { error: 'forbidden' });
+    if (!origins.includes(callerOrigin)) return reply(403, { error: 'forbidden' });
     const bearer = request.headers.get('authorization')?.match(/^Bearer (.+)$/i)?.[1];
     if (!bearer) return reply(401, { error: 'unauthorized' });
     const identity = await fetch(`${url}/auth/v1/user`, { headers: { apikey: serviceKey, Authorization: `Bearer ${bearer}` }, signal: AbortSignal.timeout(8000) });
