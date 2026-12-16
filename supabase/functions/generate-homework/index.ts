@@ -2,8 +2,10 @@ import { qualityInstruction, teachingExamples, auditQuestions } from './quality.
 import { selectMaterials } from './context.ts';
 import { AIError, completeJSON, databaseJSON, publicFailure } from '../_shared/openai.ts';
 const production = 'https://sabakkakerek07-cloud.github.io';
+const allowedOrigins = [production, 'https://komektap.netlify.app'];
 const cors = {
   'Access-Control-Allow-Origin': production,
+  'Vary': 'Origin',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
   'Cache-Control': 'no-store',
@@ -34,6 +36,8 @@ async function search(topic: string) {
 
 Deno.serve(async request => {
   const requestId = crypto.randomUUID();
+  const callerOrigin = request.headers.get('origin') ?? '';
+  cors['Access-Control-Allow-Origin'] = allowedOrigins.includes(callerOrigin) ? callerOrigin : production;
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
   if (request.method !== 'POST') return reply(405, { error: 'POST қажет.' });
   try {
