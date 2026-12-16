@@ -78,17 +78,15 @@ Deno.serve(async request => {
       if (!item || typeof item !== 'object') throw new AIError('invalid_output',502,true);
       const question = questions.find((q: any) => q.id === item.id);
       if (typeof item.meaningCorrect !== 'boolean' || !question || seen.has(item.id) || typeof item.score !== 'number' || !Number.isFinite(item.score)
-          || item.score < 0 || item.score > 10 || typeof item.explanation !== 'string'
-          || item.explanation.trim().length < 10 || item.explanation.length > 1000) throw new AIError('invalid_output',502,true);
+          || item.score < 0 || item.score > 10 || typeof item.explanation !== 'string') throw new AIError('invalid_output',502,true);
       seen.add(item.id);
       const answered = Boolean(question.student.trim());
       const score = !answered ? 0 : question.fixedScore ?? (matchesAnswer(question.expected,question.student) || item.meaningCorrect === true ? 10 : item.score);
-      const mistake = !answered ? 'Сұрақ бос қалдырылған.' : score === 10 ? '' : clip(item.mistake,700);
+      const mistake = !answered ? 'Сұрақ бос қалдырылған.' : score === 10 ? '' : clip(item.mistake,700).trim() || 'Жауап күтілген жауаппен толық сәйкес емес.';
       const correction = score === 10 ? '' : question.fixedScore !== null ? question.expected :
         clip(item.correction,1500) || question.expected;
-      if (answered && score < 10 && !mistake) throw new AIError('invalid_output',502,true);
       return { question: question.question, response: question.student, answer: question.expected, score,
-        mistake, correction, explanation: answered ? item.explanation.trim() : 'Жауап берілмеген.', correct: score === 10 };
+        mistake, correction, explanation: answered ? (clip(item.explanation.trim(),1000) || (score === 10 ? 'Жауап дұрыс.' : 'Дұрыс жауапты қараңыз.')) : 'Жауап берілмеген.', correct: score === 10 };
     });
     const score = feedback.reduce((sum: number, item: any) => sum + item.score, 0) / feedback.length;
     const completed = await rpc('komektap_ai_finish', { p_homework: job.homework_id, p_student: job.student,
@@ -98,7 +96,7 @@ Deno.serve(async request => {
   } catch (error) {
     const failure = publicFailure(error);
     console.warn(JSON.stringify({ event: 'grade-examples-failed', code: failure.body.code, requestId }));
-    if (job?.lease_id) {
+    if (job?.homework_id) {
       try {
         await rpc('komektap_ai_finish', {
           p_homework: job.homework_id, p_student: job.student,
